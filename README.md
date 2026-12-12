@@ -11,6 +11,8 @@ Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en W
 
 ## Uso
 
+Para desinstalar un juego, cierra Steam, termina o cancela las descargas pendientes de ese título y elige **Desinstalar** en Playnite. Revisa la carpeta que muestra la confirmación. Aurelia elimina los archivos de instalación y la ficha queda disponible para reinstalar el juego.
+
 Al iniciar Playnite, el plugin compara la versión del ejecutable de Aurelia con la última publicación estable de GitHub. Si hay una versión más reciente, pulsa la notificación para abrir el repositorio de Aurelia.
 
 - Si ya utilizas la biblioteca oficial de Steam, desactiva su importación antes de pulsar **Migrar las fichas de Steam a Aurelia (Steam)**. La migración cambia el proveedor de las fichas existentes y omite juegos activos y AppID duplicados. Después, actualiza la biblioteca de Playnite.

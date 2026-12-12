@@ -4,10 +4,15 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using Newtonsoft.Json.Linq;
 using Playnite.SDK;
 using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
 using UnifiedDownloadManagerApiNS.Interfaces;
+using UnifiedDownloadManagerApiNS.Models;
 
 namespace AureliaSteam
 {
@@ -54,6 +59,100 @@ namespace AureliaSteam
         {
             if (Handles(args.Game))
                 yield return new Installer(this, args.Game);
+        }
+
+        public override IEnumerable<UninstallController> GetUninstallActions(GetUninstallActionsArgs args)
+        {
+            if (Handles(args.Game) && args.Game.IsInstalled)
+                yield return new Uninstaller(this, args.Game);
+        }
+
+        private void CheckUninstall(Game game)
+        {
+            if (!Handles(game) || !game.IsInstalled || game.IsRunning || game.IsLaunching || game.IsInstalling)
+                throw new InvalidOperationException("El juego debe estar instalado y cerrado para desinstalarlo.");
+            var manager = Manager;
+            if (manager != null && manager.Downloads.Any(job => job.pluginId == Id.ToString() &&
+                (job.gameID == game.GameId || job.gameID == InstallPrefix + game.GameId) &&
+                (job.status == UnifiedDownloadStatus.Running || job.status == UnifiedDownloadStatus.Queued ||
+                 job.status == UnifiedDownloadStatus.Paused)))
+                throw new InvalidOperationException("Cancela o termina la descarga de este juego en Unified Download Manager antes de desinstalarlo.");
+            if (SteamClient.IsRunning())
+                throw new InvalidOperationException("Selecciona Steam → Salir y vuelve a intentar la desinstalación.");
+        }
+
+        private static string UninstallDirectory(IEnumerable<string> libraries, string appId)
+        {
+            var matches = libraries.Where(lib => File.Exists(Path.Combine(lib, "steamapps", "appmanifest_" + appId + ".acf"))).ToList();
+            if (matches.Count > 1)
+                throw new IOException("Hay varias copias del juego. Comprueba las bibliotecas de Steam antes de desinstalar.");
+            string directory = matches.Count == 1 ? SteamFolders.InstalledDirectory(matches[0], appId) : null;
+            if (directory == null)
+                throw new IOException("No se encuentra la instalación. Comprueba la unidad y actualiza la biblioteca.");
+            return directory;
+        }
+
+        private static void RemoveGame(string exe, string appId, string directory, IList<string> libraries)
+        {
+            if (!ValidId(appId) || !string.Equals(directory, UninstallDirectory(libraries, appId), StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Ha cambiado la instalación. Vuelve a seleccionar el juego.");
+            string output = RunJson(exe, "--json uninstall " + appId, null, CancellationToken.None, null);
+            var result = JObject.Parse(output);
+            if ((string)result["app_id"] != appId || (bool?)result["uninstalled"] != true ||
+                libraries.Any(lib => File.Exists(Path.Combine(lib, "steamapps", "appmanifest_" + appId + ".acf"))))
+                throw new IOException("No se pudo confirmar la desinstalación. Actualiza la biblioteca para comprobar el estado del juego.");
+        }
+
+        private sealed class Uninstaller : UninstallController
+        {
+            private readonly AureliaPlugin plugin;
+            public Uninstaller(AureliaPlugin plugin, Game game) : base(game)
+            {
+                this.plugin = plugin;
+                Name = "Desinstalar con " + Title;
+            }
+
+            public override void Uninstall(UninstallActionArgs args)
+            {
+                plugin.PlayniteApi.MainView.UIDispatcher.BeginInvoke(new Action(UninstallAsync));
+            }
+
+            private async void UninstallAsync()
+            {
+                var api = plugin.PlayniteApi;
+                bool completed = false;
+                try
+                {
+                    plugin.CheckUninstall(Game);
+                    string exe = plugin.Executable();
+                    if (exe == null) return;
+                    string appId = Game.GameId;
+                    var libraries = await Task.Run(() => SteamFolders.Libraries());
+                    string directory = UninstallDirectory(libraries, appId);
+                    string prompt = "¿Desinstalar " + Game.Name + "?\n\nAurelia eliminará los archivos del juego de esta carpeta, " +
+                        "incluidos los datos locales que contenga:\n" + directory + "\n\nLa ficha se conservará en Playnite.";
+                    if (api.Dialogs.ShowMessage(prompt, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                        return;
+                    plugin.CheckUninstall(Game);
+                    await Task.Run(() => RemoveGame(exe, appId, directory, libraries));
+                    completed = true;
+                    InvokeOnUninstalled(new GameUninstalledEventArgs());
+                }
+                catch (Exception ex) { api.Dialogs.ShowErrorMessage(ex.GetBaseException().Message, Title); }
+                finally
+                {
+                    if (!completed)
+                    {
+                        var current = api.Database.Games.Get(Game.Id);
+                        if (current != null && current.IsUninstalling)
+                        {
+                            current.IsUninstalling = false;
+                            api.Database.Games.Update(current);
+                        }
+                        Dispose();
+                    }
+                }
+            }
         }
 
         public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args)

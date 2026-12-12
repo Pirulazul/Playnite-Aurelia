@@ -154,7 +154,7 @@ namespace AureliaSteam
                 if (updates == null) throw new InvalidDataException("Aurelia devolvió una lista de actualizaciones desconocida.");
                 var ids = new HashSet<string>(updates.OfType<JObject>().Select(row => (string)row["app_id"]));
                 var games = PlayniteApi.Database.Games.Where(game => Handles(game) && game.IsInstalled &&
-                    !game.IsRunning && ids.Contains(game.GameId)).ToList();
+                    !game.IsRunning && !game.IsUninstalling && ids.Contains(game.GameId)).ToList();
                 if (games.Count == 0)
                 {
                     if (manual) PlayniteApi.Dialogs.ShowMessage("No hay actualizaciones pendientes para los juegos disponibles.", Title);
@@ -311,7 +311,7 @@ namespace AureliaSteam
                     job.activity = "Preparando la descarga";
                     job.downloadSizeBytes = job.downloadedBytes = job.progress = 0;
                     var game = plugin.PlayniteApi.Database.Games.FirstOrDefault(g => Handles(g) && g.GameId == appId);
-                    if (game == null || game.IsRunning || (!install && !game.IsInstalled))
+                    if (game == null || game.IsRunning || game.IsUninstalling || (!install && !game.IsInstalled))
                         throw new IOException("El juego no está disponible para esta descarga.");
                     string exe = plugin.RequiredExecutable();
                     var clock = Stopwatch.StartNew();
