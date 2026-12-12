@@ -31,18 +31,20 @@ namespace AureliaSteam
                 get { try { return File.Exists(SteamExe()); } catch (IOException) { return false; } }
             }
             public override void Open() { using (Process.Start(SteamExe())) { } }
+            internal static bool IsRunning()
+            {
+                var processes = Process.GetProcessesByName("steam");
+                try { return processes.Length > 0; }
+                finally { foreach (var process in processes) process.Dispose(); }
+            }
+
             public override void Shutdown()
             {
                 if (busy()) return;
                 using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
                     if (key != null && Convert.ToInt64(key.GetValue("RunningAppID", 0)) != 0) return;
-                var processes = Process.GetProcessesByName("steam");
-                try
-                {
-                    if (processes.Length > 0 && IsInstalled)
-                        using (Process.Start(SteamExe(), "-shutdown")) { }
-                }
-                finally { foreach (var process in processes) process.Dispose(); }
+                if (IsRunning() && IsInstalled)
+                    using (Process.Start(SteamExe(), "-shutdown")) { }
             }
         }
 
@@ -116,7 +118,7 @@ namespace AureliaSteam
                 var db = PlayniteApi.Database;
                 int count = db.Games.Count(g => g.PluginId == SteamId);
                 if (count == 0) { PlayniteApi.Dialogs.ShowMessage("No hay fichas de la integración de Steam pendientes.", Title); return; }
-                if (PlayniteApi.Dialogs.ShowMessage("Se revisarán " + count + " fichas de Steam y se cambiará su integración a Aurelia. " +
+                if (PlayniteApi.Dialogs.ShowMessage("Se revisarán " + count + " fichas de Steam y se cambiará su integración a Aurelia (Steam). " +
                     "Se conservarán los archivos de los juegos y sus datos en Playnite. Desactiva la importación oficial de Steam para evitar duplicados. ¿Continuar?",
                     Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                 int moved;

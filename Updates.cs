@@ -25,7 +25,24 @@ namespace AureliaSteam
 
         private CancellationTokenSource scan;
         private bool checking;
-        private const string InstallSource = "Steam (Aurelia) · Instalación";
+        private const string DownloadSource = "Steam";
+        private const string InstallPrefix = "install-";
+        private const string LegacyInstallSource = "Steam (Aurelia) · Instalación";
+
+        // UDM persists the task ID across restarts. Keep the operation independent of the display label.
+        private static void NormalizeDownload(UnifiedDownload job)
+        {
+            if (!string.Equals(job.pluginId, AureliaId.ToString(), StringComparison.OrdinalIgnoreCase)) return;
+            if (job.sourceName == LegacyInstallSource && ValidId(job.gameID))
+                job.gameID = InstallPrefix + job.gameID;
+            if (job.sourceName != DownloadSource) job.sourceName = DownloadSource;
+        }
+
+        private static UnifiedDownload FindDownload(IUnifiedTaskManager manager, string appId)
+        {
+            return manager.GetTask(InstallPrefix + appId, AureliaId.ToString()) ??
+                manager.GetTask(appId, AureliaId.ToString());
+        }
         private readonly Dictionary<UnifiedDownload, Installer> installers = new Dictionary<UnifiedDownload, Installer>();
 
         private async void QueueInstall(Game game, Installer controller)
@@ -47,7 +64,7 @@ namespace AureliaSteam
                     if (choice == null) { controller.Finish(null); return; }
                     target = choice.Name;
                 }
-                var existing = manager.GetTask(game.GameId, Id.ToString());
+                var existing = FindDownload(manager, game.GameId);
                 if (existing != null)
                 {
                     if (existing.status == UnifiedDownloadStatus.Running || existing.status == UnifiedDownloadStatus.Queued)
@@ -57,8 +74,8 @@ namespace AureliaSteam
                     }
                     manager.RemoveTask(existing);
                 }
-                job = new UnifiedDownload { gameID = game.GameId, name = game.Name, pluginId = Id.ToString(),
-                    sourceName = InstallSource, fullInstallPath = target ?? libraries.First(),
+                job = new UnifiedDownload { gameID = InstallPrefix + game.GameId, name = game.Name, pluginId = Id.ToString(),
+                    sourceName = DownloadSource, fullInstallPath = target ?? libraries.First(),
                     activity = "Instalación en cola", status = UnifiedDownloadStatus.Queued };
                 installers.Add(job, controller);
                 job.PropertyChanged += InstallStatusChanged;
@@ -100,7 +117,13 @@ namespace AureliaSteam
 
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
         {
-            PlayniteApi.MainView.UIDispatcher.BeginInvoke(new Action(() => CheckUpdates(false)), DispatcherPriority.ApplicationIdle);
+            PlayniteApi.MainView.UIDispatcher.BeginInvoke(new Action(() => {
+                CheckAureliaRelease();
+                var manager = Manager;
+                if (manager != null && manager.Downloads != null)
+                    foreach (var job in manager.Downloads.ToList()) NormalizeDownload(job);
+                CheckUpdates(false);
+            }), DispatcherPriority.ApplicationIdle);
         }
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
@@ -157,7 +180,7 @@ namespace AureliaSteam
             {
                 if (!shutdown.IsCancellationRequested)
                     PlayniteApi.Notifications.Add(new NotificationMessage("AureliaSteam.Check",
-                        "Aurelia para Steam · " + ex.GetBaseException().Message, NotificationType.Error));
+                        Title + " · " + ex.GetBaseException().Message, NotificationType.Error));
             }
             finally { scan.Dispose(); scan = null; checking = false; }
         }
@@ -179,7 +202,7 @@ namespace AureliaSteam
             foreach (var group in games.GroupBy(g => g.GameId))
             {
                 var game = group.First();
-                var existing = manager.GetTask(game.GameId, Id.ToString());
+                var existing = FindDownload(manager, game.GameId);
                 if (existing != null)
                 {
                     if (existing.status == UnifiedDownloadStatus.Running || existing.status == UnifiedDownloadStatus.Queued ||
@@ -187,7 +210,7 @@ namespace AureliaSteam
                     manager.RemoveTask(existing);
                 }
                 jobs.Add(new UnifiedDownload { gameID = game.GameId, name = game.Name, pluginId = Id.ToString(),
-                    sourceName = "Steam (Aurelia)", fullInstallPath = game.InstallDirectory,
+                    sourceName = DownloadSource, fullInstallPath = game.InstallDirectory,
                     activity = "Actualización", status = UnifiedDownloadStatus.Queued });
             }
             return jobs.Count == 0 ? Task.FromResult(0) : manager.AddTasks(jobs, true);
@@ -196,7 +219,7 @@ namespace AureliaSteam
         private string RequiredExecutable()
         {
             var exe = Executable(false);
-            if (exe == null) throw new FileNotFoundException("Selecciona el ejecutable de Aurelia en el menú de Aurelia para Steam.");
+            if (exe == null) throw new FileNotFoundException("Selecciona el ejecutable de Aurelia en el menú de " + Title + ".");
             return exe;
         }
 
@@ -255,6 +278,23 @@ namespace AureliaSteam
             });
         }
 
+        private const string SteamWarningId = "AureliaSteam.SteamRunning";
+
+        private static bool PauseIfSteamRunning(UnifiedDownload job, INotificationsAPI notifications)
+        {
+            if (!SteamClient.IsRunning())
+            {
+                notifications.Remove(SteamWarningId);
+                return false;
+            }
+            job.activity = "Steam está abierto. Sal de Steam y reanuda la actualización.";
+            job.status = UnifiedDownloadStatus.Paused;
+            if (!notifications.Messages.Any(message => message.Id == SteamWarningId))
+                notifications.Add(SteamWarningId, Title + " ha pausado las actualizaciones porque Steam está abierto. " +
+                    "Selecciona Steam → Salir y reanuda las tareas en Unified Download Manager.", NotificationType.Info);
+            return true;
+        }
+
         private sealed class UpdateLogic : IUnifiedDownloadLogic
         {
             private readonly AureliaPlugin plugin;
@@ -262,12 +302,15 @@ namespace AureliaSteam
             public async Task StartDownload(UnifiedDownload job)
             {
                 job.status = UnifiedDownloadStatus.Running;
-                job.activity = "Preparando la descarga";
-                job.downloadSizeBytes = job.downloadedBytes = job.progress = 0;
                 try
                 {
-                    bool install = job.sourceName == InstallSource;
-                    var game = plugin.PlayniteApi.Database.Games.FirstOrDefault(g => Handles(g) && g.GameId == job.gameID);
+                    NormalizeDownload(job);
+                    bool install = job.gameID.StartsWith(InstallPrefix, StringComparison.Ordinal);
+                    string appId = install ? job.gameID.Substring(InstallPrefix.Length) : job.gameID;
+                    if (!install && PauseIfSteamRunning(job, plugin.PlayniteApi.Notifications)) return;
+                    job.activity = "Preparando la descarga";
+                    job.downloadSizeBytes = job.downloadedBytes = job.progress = 0;
+                    var game = plugin.PlayniteApi.Database.Games.FirstOrDefault(g => Handles(g) && g.GameId == appId);
                     if (game == null || game.IsRunning || (!install && !game.IsInstalled))
                         throw new IOException("El juego no está disponible para esta descarga.");
                     string exe = plugin.RequiredExecutable();

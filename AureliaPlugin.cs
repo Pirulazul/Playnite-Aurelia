@@ -24,9 +24,9 @@ namespace AureliaSteam
         private static readonly Guid SteamId = new Guid("cb91dfc9-b977-43bf-8e70-55f46e410fab");
         private static readonly Guid AureliaId = new Guid("830c8e97-99ec-4cb0-8710-10b61b39b433");
         public override Guid Id { get { return AureliaId; } }
-        public override string Name { get { return "Steam (Aurelia)"; } }
+        public override string Name { get { return Title; } }
         private readonly Options options;
-        private const string Title = "Aurelia para Steam";
+        private const string Title = "Aurelia (Steam)";
 
         public AureliaPlugin(IPlayniteAPI api) : base(api)
         {
@@ -62,7 +62,7 @@ namespace AureliaSteam
                 yield break;
             var game = args.Games[0];
             if (Handles(game) && game.IsInstalled)
-                yield return new GameMenuItem { Description = "Actualizar con Aurelia",
+                yield return new GameMenuItem { Description = "Actualizar con " + Title,
                     Action = _ => ManualUpdate(game) };
         }
 
@@ -140,7 +140,7 @@ namespace AureliaSteam
                 process.WaitForExit();
                 if (process.ExitCode != 0)
                     throw new IOException("Aurelia devolvió el código " + process.ExitCode + ".\n" +
-                        string.Join("\n", errors) + "\nComprueba tu sesión en el menú de Aurelia.");
+                        string.Join("\n", errors) + "\nComprueba tu sesión en el menú de Aurelia (Steam).");
             }
         }
 
@@ -150,7 +150,7 @@ namespace AureliaSteam
             public Installer(AureliaPlugin plugin, Game game) : base(game)
             {
                 this.plugin = plugin;
-                Name = "Instalar con Aurelia";
+                Name = "Instalar con " + Title;
             }
 
             public override void Install(InstallActionArgs args)

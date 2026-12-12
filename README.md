@@ -1,4 +1,4 @@
-# Aurelia para Playnite
+# Aurelia (Steam)
 
 Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en Windows. Usa [Aurelia](https://github.com/Drackrath/Aurelia) para las descargas y permite elegir Steam o Aurelia como lanzador global.
 
@@ -7,14 +7,16 @@ Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en W
 1. Instala el cliente de Steam y configura tus carpetas de biblioteca. Instala [Unified Download Manager](https://github.com/hawkeye116477/playnite-unifiedDownloadManager-plugin/releases/tag/1.1.1) en Playnite.
 2. Descarga el [ejecutable de Aurelia para Windows x64](https://github.com/Drackrath/Aurelia/releases/latest).
 3. Abre el [paquete .pext](https://github.com/Pirulazul/Playnite-Aurelia/releases/latest) con Playnite y reinicia cuando se solicite.
-4. En **Complementos → Configuración de extensiones → Bibliotecas → Steam (Aurelia)**, busca el ejecutable, pulsa **Iniciar sesión en Aurelia** y guarda la configuración.
+4. En **Complementos → Configuración de extensiones → Bibliotecas → Aurelia (Steam)**, busca el ejecutable, pulsa **Iniciar sesión en Aurelia** y guarda la configuración.
 
 ## Uso
 
-- Si ya utilizas la biblioteca oficial de Steam, desactiva su importación antes de pulsar **Migrar las fichas de Steam a Aurelia**. La migración cambia el proveedor de las fichas existentes y omite juegos activos y AppID duplicados. Después, actualiza la biblioteca de Playnite.
+Al iniciar Playnite, el plugin compara la versión del ejecutable de Aurelia con la última publicación estable de GitHub. Si hay una versión más reciente, pulsa la notificación para abrir el repositorio de Aurelia.
+
+- Si ya utilizas la biblioteca oficial de Steam, desactiva su importación antes de pulsar **Migrar las fichas de Steam a Aurelia (Steam)**. La migración cambia el proveedor de las fichas existentes y omite juegos activos y AppID duplicados. Después, actualiza la biblioteca de Playnite.
 - Elige una carpeta predeterminada o selecciona el destino al instalar. Las instalaciones y actualizaciones aparecen en Unified Download Manager. El tamaño mostrado es aproximado hasta que Aurelia comunica el volumen de la transferencia.
 - La búsqueda de actualizaciones se ejecuta al iniciar Playnite y desde **Comprobar actualizaciones**. La descarga automática es opcional.
-- Si falla la aplicación de una actualización con Steam abierto, sal de Steam y reintenta la tarea desde el gestor.
+- Si Steam está abierto al iniciar o reanudar una actualización, Aurelia pausa la tarea y muestra un aviso en Playnite. Selecciona **Steam → Salir** y reanuda las tareas en Unified Download Manager.
 
 ## Compilación
 

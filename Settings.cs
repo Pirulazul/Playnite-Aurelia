@@ -36,12 +36,12 @@ namespace AureliaSteam
             panel.Children.Add(library);
             panel.Children.Add(check);
             panel.Children.Add(new TextBlock {
-                Text = "Aurelia busca actualizaciones al iniciar Playnite y desde el menú Comprobar actualizaciones. Las descargas aparecen en Unified Download Manager.",
+                Text = "Aurelia (Steam) busca actualizaciones al iniciar Playnite y desde el menú Comprobar actualizaciones. Las descargas aparecen en Unified Download Manager.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
-            var migrate = new Button { Content = "Migrar las fichas de Steam a Aurelia…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 8) };
+            var migrate = new Button { Content = "Migrar las fichas de Steam a Aurelia (Steam)…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 8) };
             migrate.Click += (_, __) => MigrateSteam();
             panel.Children.Add(migrate);
-            panel.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Para cerrar Steam al terminar una partida, selecciona Steam (Aurelia) en el cierre automático de clientes de Playnite y configura allí el tiempo de espera en segundos." });
+            panel.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Para cerrar Steam al terminar una partida, selecciona Aurelia (Steam) en el cierre automático de clientes de Playnite y configura allí el tiempo de espera en segundos." });
             return new UserControl { Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
         }
 

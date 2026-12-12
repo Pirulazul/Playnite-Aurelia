@@ -1,15 +1,70 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
+using Playnite.SDK;
 
 namespace AureliaSteam
 {
     public partial class AureliaPlugin
     {
+        private const string AureliaRepository = "https://github.com/Drackrath/Aurelia";
+
+        private async void CheckAureliaRelease()
+        {
+            try
+            {
+                var release = await Task.Run(() => {
+                    string exe = Executable(false);
+                    return exe == null ? null : QueryRelease(exe);
+                }, shutdown.Token);
+                if (shutdown.IsCancellationRequested || release == null) return;
+                var notice = release.CreateNotification();
+                if (notice != null) PlayniteApi.Notifications.Add(notice);
+            }
+            catch (Exception ex)
+            {
+                if (!shutdown.IsCancellationRequested)
+                    LogManager.GetLogger().Warn(Title + " · Error al comprobar la versión de Aurelia. " + ex.Message);
+            }
+        }
+
+        private sealed class ReleaseComparison
+        {
+            internal ReleaseNumber Installed, Latest;
+
+            internal NotificationMessage CreateNotification()
+            {
+                if (Installed.CompareTo(Latest) >= 0) return null;
+                string text = Title + " · Hay una nueva versión de Aurelia (" + Latest.Label +
+                    "). Tienes la " + Installed.Label + ". Pulsa para abrir GitHub.";
+                return new NotificationMessage("AureliaSteam.ClientUpdate", text, NotificationType.Info, () => {
+                    try
+                    {
+                        using (Process.Start(new ProcessStartInfo(AureliaRepository) { UseShellExecute = true })) { }
+                    }
+                    catch (Exception ex)
+                    {
+                        LogManager.GetLogger().Warn("Error al abrir " + AureliaRepository + ". " + ex.Message);
+                    }
+                });
+            }
+        }
+
         private static string CompareRelease(string exe)
+        {
+            var release = QueryRelease(exe);
+            int order = release.Installed.CompareTo(release.Latest);
+            string result = order < 0 ? "Hay una actualización disponible." :
+                order > 0 ? "La versión instalada es posterior." : "Aurelia está al día.";
+            return "Instalada: " + release.Installed.Label + " · GitHub: " + release.Latest.Label + ". " + result;
+        }
+
+        private static ReleaseComparison QueryRelease(string exe)
         {
             string localText;
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
@@ -28,10 +83,7 @@ namespace AureliaSteam
                 using (var reader = new StreamReader(response.GetResponseStream()))
                 {
                     var latest = ReleaseNumber.Parse((string)JObject.Parse(reader.ReadToEnd())["tag_name"], false);
-                    int order = installed.CompareTo(latest);
-                    string result = order < 0 ? "Hay una actualización disponible." :
-                        order > 0 ? "La versión instalada es posterior." : "Aurelia está al día.";
-                    return "Instalada: " + installed.Label + " · GitHub: " + latest.Label + ". " + result;
+                    return new ReleaseComparison { Installed = installed, Latest = latest };
                 }
             }
             catch (WebException ex)

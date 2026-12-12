@@ -1,4 +1,4 @@
-Playnite-Aurelia 0.3.5
+Playnite-Aurelia 0.3.8
 Copyright (C) 2026 Pirulazul
 SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -11,8 +11,8 @@ This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE.
 
-Source and build instructions for this version:
-https://github.com/Pirulazul/Playnite-Aurelia/tree/v0.3.5
+Corresponding source and build instructions: Playnite-Aurelia-0.3.8-source.zip
+Project: https://github.com/Pirulazul/Playnite-Aurelia
 
 The separately installed Aurelia CLI is developed by Drackrath and
 contributors (GPL-3.0-or-later). https://github.com/Drackrath/Aurelia
