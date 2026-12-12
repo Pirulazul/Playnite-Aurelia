@@ -1,0 +1,81 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Text.RegularExpressions;
+using System.Threading;
+using Newtonsoft.Json.Linq;
+
+namespace AureliaSteam
+{
+    public partial class AureliaPlugin
+    {
+        private static string CompareRelease(string exe)
+        {
+            string localText;
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            {
+                try { localText = RunJson(exe, "--version", null, timeout.Token, null); }
+                catch (OperationCanceledException) { throw new IOException("Aurelia no respondió a la consulta de versión."); }
+            }
+            var installed = ReleaseNumber.Parse(localText, true);
+            var request = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/Drackrath/Aurelia/releases/latest");
+            request.UserAgent = "AureliaSteam-Playnite";
+            request.Accept = "application/vnd.github+json";
+            request.Timeout = request.ReadWriteTimeout = 15000;
+            try
+            {
+                using (var response = request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream()))
+                {
+                    var latest = ReleaseNumber.Parse((string)JObject.Parse(reader.ReadToEnd())["tag_name"], false);
+                    int order = installed.CompareTo(latest);
+                    string result = order < 0 ? "Hay una actualización disponible." :
+                        order > 0 ? "La versión instalada es posterior." : "Aurelia está al día.";
+                    return "Instalada: " + installed.Label + " · GitHub: " + latest.Label + ". " + result;
+                }
+            }
+            catch (WebException ex)
+            {
+                using (ex.Response)
+                    throw new IOException("Instalada: " + installed.Label + ". No se pudo consultar GitHub. " + ex.Message);
+            }
+        }
+
+        private sealed class ReleaseNumber : IComparable<ReleaseNumber>
+        {
+            private Version core;
+            private string[] prerelease;
+            internal string Label { get; private set; }
+
+            internal static ReleaseNumber Parse(string text, bool cli)
+            {
+                const string number = @"(?<label>(?<core>\d+\.\d+\.\d+)(?:-(?<pre>[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?)";
+                string pattern = cli ? @"^(?:aurelia\s+)?v?" + number + @"(?:\s+.*)?$" : "^v?" + number + "$";
+                var match = Regex.Match((text ?? "").Trim(), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                Version core;
+                if (!match.Success || !Version.TryParse(match.Groups["core"].Value, out core))
+                    throw new InvalidDataException(cli ? "No se reconoce la versión del ejecutable." : "No se reconoce la etiqueta de versión de GitHub.");
+                return new ReleaseNumber { core = core, Label = match.Groups["label"].Value,
+                    prerelease = match.Groups["pre"].Value.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries) };
+            }
+
+            public int CompareTo(ReleaseNumber other)
+            {
+                int order = core.CompareTo(other.core);
+                if (order != 0) return order;
+                if (prerelease.Length == 0 || other.prerelease.Length == 0)
+                    return other.prerelease.Length.CompareTo(prerelease.Length);
+                for (int i = 0; i < Math.Min(prerelease.Length, other.prerelease.Length); i++)
+                {
+                    string left = prerelease[i], right = other.prerelease[i];
+                    bool a = Regex.IsMatch(left, "^[0-9]+$"), b = Regex.IsMatch(right, "^[0-9]+$");
+                    if (a != b) return a ? -1 : 1;
+                    if (a && left.Length != right.Length) return left.Length.CompareTo(right.Length);
+                    order = string.CompareOrdinal(left, right);
+                    if (order != 0) return order;
+                }
+                return prerelease.Length.CompareTo(other.prerelease.Length);
+            }
+        }
+    }
+}

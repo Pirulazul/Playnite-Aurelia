@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+using Newtonsoft.Json.Linq;
+using Playnite.SDK;
+using Playnite.SDK.Events;
+using Playnite.SDK.Models;
+using UnifiedDownloadManagerApiNS;
+using UnifiedDownloadManagerApiNS.Interfaces;
+using UnifiedDownloadManagerApiNS.Models;
+
+namespace AureliaSteam
+{
+    public partial class AureliaPlugin
+    {
+        public IUnifiedDownloadLogic UnifiedDownloadLogic { get; set; }
+        private readonly CancellationTokenSource shutdown = new CancellationTokenSource();
+
+        private CancellationTokenSource scan;
+        private bool checking;
+        private const string InstallSource = "Steam (Aurelia) · Instalación";
+        private readonly Dictionary<UnifiedDownload, Installer> installers = new Dictionary<UnifiedDownload, Installer>();
+
+        private async void QueueInstall(Game game, Installer controller)
+        {
+            UnifiedDownload job = null;
+            try
+            {
+                var manager = Manager;
+                if (manager == null) throw new InvalidOperationException("Activa Unified Download Manager para instalar juegos.");
+                if (Executable() == null) { controller.Finish(null); return; }
+                var libraries = await Task.Run(() => SteamFolders.Libraries());
+                string target = libraries.FirstOrDefault(lib => string.Equals(lib, options.DefaultLibrary, StringComparison.OrdinalIgnoreCase));
+                if (target == null && (libraries.Count > 1 || !string.IsNullOrEmpty(options.DefaultLibrary)))
+                {
+                    var items = libraries.Select(lib => new GenericItemOption(lib, "")).ToList();
+                    var choice = PlayniteApi.Dialogs.ChooseItemWithSearch(items,
+                        term => items.Where(item => item.Name.IndexOf(term ?? "", StringComparison.OrdinalIgnoreCase) >= 0).ToList(),
+                        "", "Selecciona la biblioteca de Steam");
+                    if (choice == null) { controller.Finish(null); return; }
+                    target = choice.Name;
+                }
+                var existing = manager.GetTask(game.GameId, Id.ToString());
+                if (existing != null)
+                {
+                    if (existing.status == UnifiedDownloadStatus.Running || existing.status == UnifiedDownloadStatus.Queued)
+                    {
+                        controller.Finish(null);
+                        return;
+                    }
+                    manager.RemoveTask(existing);
+                }
+                job = new UnifiedDownload { gameID = game.GameId, name = game.Name, pluginId = Id.ToString(),
+                    sourceName = InstallSource, fullInstallPath = target ?? libraries.First(),
+                    activity = "Instalación en cola", status = UnifiedDownloadStatus.Queued };
+                installers.Add(job, controller);
+                job.PropertyChanged += InstallStatusChanged;
+                await manager.AddTasks(new List<UnifiedDownload> { job }, true);
+            }
+            catch (Exception ex)
+            {
+                if (job == null) controller.Finish(null); else FinishInstall(job, null);
+                PlayniteApi.Dialogs.ShowErrorMessage(ex.GetBaseException().Message, Title);
+            }
+        }
+
+        private void InstallStatusChanged(object sender, PropertyChangedEventArgs args)
+        {
+            var job = (UnifiedDownload)sender;
+            if (args.PropertyName == "status" && (job.status == UnifiedDownloadStatus.Canceled ||
+                job.status == UnifiedDownloadStatus.Paused || job.status == UnifiedDownloadStatus.Error))
+                FinishInstall(job, null);
+        }
+
+        private bool FinishInstall(UnifiedDownload job, string directory)
+        {
+            Installer controller;
+            if (!installers.TryGetValue(job, out controller)) return false;
+            installers.Remove(job);
+            job.PropertyChanged -= InstallStatusChanged;
+            controller.Finish(directory);
+            return true;
+        }
+        private IUnifiedTaskManager Manager
+        {
+            get
+            {
+                var extension = PlayniteApi.Addons.Plugins.FirstOrDefault(p =>
+                    p.Id == UnifiedDownloadManagerSharedProperties.Id) as IUnifiedDownloadManager;
+                return extension == null ? null : extension.Manager;
+            }
+        }
+
+        public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
+        {
+            PlayniteApi.MainView.UIDispatcher.BeginInvoke(new Action(() => CheckUpdates(false)), DispatcherPriority.ApplicationIdle);
+        }
+
+        public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
+        {
+            shutdown.Cancel();
+        }
+
+        private async void CheckUpdates(bool manual)
+        {
+            if (shutdown.IsCancellationRequested) return;
+            if (checking)
+            {
+                if (manual) PlayniteApi.Dialogs.ShowMessage("Ya hay una comprobación en curso.", Title);
+                return;
+            }
+            if (!manual && !PlayniteApi.Database.Games.Any(g => Handles(g) && g.IsInstalled)) return;
+            checking = true;
+            scan = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
+            try
+            {
+                var manager = Manager;
+
+                string exe = RequiredExecutable();
+                var token = scan.Token;
+                string json = await Task.Run(() => RunJson(exe, "--json update", null, token, null));
+                token.ThrowIfCancellationRequested();
+                var updates = JObject.Parse(json)["updates"] as JArray;
+                if (updates == null) throw new InvalidDataException("Aurelia devolvió una lista de actualizaciones desconocida.");
+                var ids = new HashSet<string>(updates.OfType<JObject>().Select(row => (string)row["app_id"]));
+                var games = PlayniteApi.Database.Games.Where(game => Handles(game) && game.IsInstalled &&
+                    !game.IsRunning && ids.Contains(game.GameId)).ToList();
+                if (games.Count == 0)
+                {
+                    if (manual) PlayniteApi.Dialogs.ShowMessage("No hay actualizaciones pendientes para los juegos disponibles.", Title);
+                    return;
+                }
+                if (!options.AutomaticUpdates)
+                {
+                    string message = "Actualizaciones disponibles: " + games.Count + ".";
+                    if (!manual)
+                    {
+                        PlayniteApi.Notifications.Add(new NotificationMessage("AureliaSteam.Available", message,
+                            NotificationType.Info, () => CheckUpdates(true)));
+                        return;
+                    }
+                    if (PlayniteApi.Dialogs.ShowMessage(message + " ¿Añadirlas a la cola?", Title,
+                        System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes) return;
+                }
+                if (manager == null) throw new InvalidOperationException("Activa Unified Download Manager.");
+                await QueueUpdates(manager, games, true);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                if (!shutdown.IsCancellationRequested)
+                    PlayniteApi.Notifications.Add(new NotificationMessage("AureliaSteam.Check",
+                        "Aurelia para Steam · " + ex.GetBaseException().Message, NotificationType.Error));
+            }
+            finally { scan.Dispose(); scan = null; checking = false; }
+        }
+
+        private async void ManualUpdate(Game game)
+        {
+            try
+            {
+                var manager = Manager;
+                if (manager == null) throw new InvalidOperationException("Activa Unified Download Manager para gestionar las descargas.");
+                if (Executable() != null) await QueueUpdates(manager, new[] { game }, false);
+            }
+            catch (Exception ex) { PlayniteApi.Dialogs.ShowErrorMessage(ex.GetBaseException().Message, Title); }
+        }
+
+        private Task QueueUpdates(IUnifiedTaskManager manager, IEnumerable<Game> games, bool automatic)
+        {
+            var jobs = new List<UnifiedDownload>();
+            foreach (var group in games.GroupBy(g => g.GameId))
+            {
+                var game = group.First();
+                var existing = manager.GetTask(game.GameId, Id.ToString());
+                if (existing != null)
+                {
+                    if (existing.status == UnifiedDownloadStatus.Running || existing.status == UnifiedDownloadStatus.Queued ||
+                        (automatic && existing.status != UnifiedDownloadStatus.Completed)) continue;
+                    manager.RemoveTask(existing);
+                }
+                jobs.Add(new UnifiedDownload { gameID = game.GameId, name = game.Name, pluginId = Id.ToString(),
+                    sourceName = "Steam (Aurelia)", fullInstallPath = game.InstallDirectory,
+                    activity = "Actualización", status = UnifiedDownloadStatus.Queued });
+            }
+            return jobs.Count == 0 ? Task.FromResult(0) : manager.AddTasks(jobs, true);
+        }
+
+        private string RequiredExecutable()
+        {
+            var exe = Executable(false);
+            if (exe == null) throw new FileNotFoundException("Selecciona el ejecutable de Aurelia en el menú de Aurelia para Steam.");
+            return exe;
+        }
+
+        private sealed class TransferProgress
+        {
+            public string Phase = "Preparando la descarga";
+            public double Received, WorkBytes, Percent, Speed, Eta;
+            public double? DownloadSize;
+            public double DisplaySize { get { return DownloadSize ?? WorkBytes; } }
+
+            public bool Read(string line)
+            {
+                if (!line.StartsWith("{", StringComparison.Ordinal)) return false;
+                JObject data;
+                try { data = JObject.Parse(line); }
+                catch (Newtonsoft.Json.JsonException) { return false; }
+                if ((string)data["event"] != "progress") return false;
+                var state = (string)data["state"];
+                Phase = state == "downloading" ? "Descargando" : state == "verifying" ? "Verificando archivos" :
+                    state == "moving" ? "Moviendo archivos" : "Preparando la descarga";
+                double total = (double?)data["total_bytes"] ?? 0;
+                if (total > 0) WorkBytes = total;
+                Percent = Math.Max(0, Math.Min(100, (double?)data["percent"] ?? 0));
+                DownloadSize = (double?)data["fetch_bytes"] ?? DownloadSize;
+                if (state == "downloading" && data["bytes_downloaded"] != null)
+                    Received = Math.Max(0, ((double?)data["bytes_downloaded"] ?? 0) - ((double?)data["reused_bytes"] ?? 0));
+                Speed = (double?)data["speed_bps"] ?? 0;
+                Eta = (double?)data["eta_seconds"] ?? 0;
+                return true;
+            }
+
+            public string Description()
+            {
+                if (Phase != "Descargando") return Phase;
+                return string.Format("Descargando · {0:N1} MiB recibidos{1}", Received / 1048576,
+                    DownloadSize.HasValue ? string.Format(" de {0:N1} MiB", DownloadSize.Value / 1048576) :
+                    WorkBytes > 0 ? string.Format(" de unos {0:N1} MiB", WorkBytes / 1048576) : " · tamaño pendiente");
+            }
+        }
+
+        private static void RunTransfer(string exe, string arguments, string appId, CancellationToken token, Action<TransferProgress> report)
+        {
+            var elapsed = Stopwatch.StartNew();
+            var state = new TransferProgress();
+            bool waitingForProgress = true, waitingForData = true;
+            RunJson(exe, "--json " + arguments, appId, token, line => {
+                if (!state.Read(line)) return;
+                if (waitingForProgress || (waitingForData && state.Received > 0))
+                {
+                    LogManager.GetLogger().Info(string.Format("Aurelia AppID {0}: {1}, {2:F1} s desde el inicio del comando.",
+                        appId, state.Received > 0 ? "primeros datos recibidos" : "primer evento de progreso", elapsed.Elapsed.TotalSeconds));
+                    waitingForProgress = false;
+                    if (state.Received > 0) waitingForData = false;
+                }
+                report(state);
+            });
+        }
+
+        private sealed class UpdateLogic : IUnifiedDownloadLogic
+        {
+            private readonly AureliaPlugin plugin;
+            internal UpdateLogic(AureliaPlugin plugin) { this.plugin = plugin; }
+            public async Task StartDownload(UnifiedDownload job)
+            {
+                job.status = UnifiedDownloadStatus.Running;
+                job.activity = "Preparando la descarga";
+                job.downloadSizeBytes = job.downloadedBytes = job.progress = 0;
+                try
+                {
+                    bool install = job.sourceName == InstallSource;
+                    var game = plugin.PlayniteApi.Database.Games.FirstOrDefault(g => Handles(g) && g.GameId == job.gameID);
+                    if (game == null || game.IsRunning || (!install && !game.IsInstalled))
+                        throw new IOException("El juego no está disponible para esta descarga.");
+                    string exe = plugin.RequiredExecutable();
+                    var clock = Stopwatch.StartNew();
+                    var dispatcher = plugin.PlayniteApi.MainView.UIDispatcher;
+                    using (var linked = CancellationTokenSource.CreateLinkedTokenSource(plugin.shutdown.Token,
+                        job.gracefulCts.Token, job.forcefulCts.Token))
+                    {
+                        string directory = await Task.Run(() => {
+                            var libraries = SteamFolders.Libraries();
+                            string command = "update " + game.GameId;
+                            if (install)
+                            {
+                                string target = libraries.FirstOrDefault(lib => string.Equals(lib, job.fullInstallPath, StringComparison.OrdinalIgnoreCase));
+                                if (target == null) throw new IOException("Conecta la biblioteca de destino y reanuda la instalación.");
+                                string installed = libraries.Select(lib => SteamFolders.InstalledDirectory(lib, game.GameId)).FirstOrDefault(dir => dir != null);
+                                if (installed != null) return installed;
+                                command = "install " + game.GameId + " --library \"" + (target.EndsWith("\\") ? target + "." : target) + "\"";
+                            }
+                            RunTransfer(exe, command, game.GameId, linked.Token, state => {
+                                dispatcher.Invoke(() => {
+                                    if (job.status != UnifiedDownloadStatus.Running) return;
+                                    job.activity = state.Description();
+                                    job.downloadedBytes = state.Received;
+                                    job.downloadSizeBytes = state.DisplaySize;
+                                    job.progress = state.Percent;
+                                    job.downloadSpeedBytes = state.Speed;
+                                    job.elapsed = clock.Elapsed;
+                                    job.eta = TimeSpan.FromSeconds(state.Eta);
+                                });
+                            });
+                            linked.Token.ThrowIfCancellationRequested();
+                            var check = install ? new[] { job.fullInstallPath }.AsEnumerable() : libraries;
+                            string confirmed = check.Select(lib => SteamFolders.InstalledDirectory(lib, game.GameId)).FirstOrDefault(dir => dir != null);
+                            if (confirmed == null) throw new IOException("Steam no confirma la instalación tras la descarga.");
+                            return confirmed;
+                        });
+                        linked.Token.ThrowIfCancellationRequested();
+                        if (install && !plugin.FinishInstall(job, directory))
+                        {
+                            // Resumed or restored tasks have no live Playnite install controller.
+                            game.InstallDirectory = directory;
+                            game.IsInstalled = true;
+                            plugin.PlayniteApi.Database.Games.Update(game);
+                        }
+                    }
+                    job.progress = 100;
+                    job.activity = install ? "Instalación completada" : "Actualización completada";
+                    job.completedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    job.status = UnifiedDownloadStatus.Completed;
+                }
+                catch (OperationCanceledException)
+                {
+                    if (job.status == UnifiedDownloadStatus.Running) job.status = UnifiedDownloadStatus.Paused;
+                }
+                catch (Exception ex) { job.activity = ex.GetBaseException().Message; job.status = UnifiedDownloadStatus.Error; }
+                finally { job.downloadSpeedBytes = 0; job.eta = TimeSpan.Zero; }
+            }
+            public Task OnCancelDownload(UnifiedDownload job) { return Task.FromResult(0); }
+            public Task OnRemoveDownloadEntry(UnifiedDownload job) { plugin.FinishInstall(job, null); return Task.FromResult(0); }
+            public void OpenDownloadPropertiesWindow(UnifiedDownload job)
+            {
+                plugin.PlayniteApi.Dialogs.ShowMessage(job.name + "\n" + job.activity + "\n" + job.fullInstallPath, Title);
+            }
+        }
+
+        // Aurelia runs transfers through a daemon. Stopping only the CLI would leave the transfer active.
+        private static string RunJson(string exe, string arguments, string appId, CancellationToken token, Action<string> onErrorLine)
+        {
+            token.ThrowIfCancellationRequested();
+            var info = new ProcessStartInfo(exe, arguments) { CreateNoWindow = true, UseShellExecute = false,
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
+            using (var process = Process.Start(info))
+            {
+                process.StandardInput.Close();
+                var output = process.StandardOutput.ReadToEndAsync();
+                string lastError = null;
+                var errors = Task.Run(() => {
+                    string line;
+                    while ((line = process.StandardError.ReadLine()) != null)
+                    {
+                        if (onErrorLine != null) onErrorLine(line);
+                        if (!string.IsNullOrWhiteSpace(line)) lastError = line;
+                    }
+                });
+                while (!process.WaitForExit(500))
+                {
+                    if (!token.IsCancellationRequested) continue;
+                    if (appId == null) { try { process.Kill(); } catch (InvalidOperationException) { } }
+                    else
+                    {
+                        // Retry if cancellation arrived before Aurelia registered the operation.
+                        try { Execute(exe, "install stop " + appId); } catch (IOException) { }
+                    }
+                }
+                errors.GetAwaiter().GetResult();
+                string result = output.GetAwaiter().GetResult();
+                token.ThrowIfCancellationRequested();
+                if (process.ExitCode != 0)
+                    throw new IOException("Aurelia (" + process.ExitCode + ") " +
+                        (string.IsNullOrWhiteSpace(result) ? lastError : result.Trim()));
+                return result;
+            }
+        }
+    }
+}
+
+
