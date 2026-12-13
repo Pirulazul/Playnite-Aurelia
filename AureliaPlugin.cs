@@ -20,6 +20,7 @@ namespace AureliaSteam
     {
         public Options() { CheckPluginUpdates = true; }
         public bool CheckPluginUpdates { get; set; }
+        public bool InstallPluginOnClick { get; set; }
         public bool SilentSteam { get; set; }
         public string Executable { get; set; }
         public bool AutomaticUpdates { get; set; }

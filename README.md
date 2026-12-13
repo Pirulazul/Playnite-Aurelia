@@ -13,9 +13,22 @@ Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en W
 
 Para desinstalar un juego, cierra Steam, termina o cancela las descargas pendientes de ese título y elige **Desinstalar** en Playnite. Revisa la carpeta que muestra la confirmación. Aurelia elimina los archivos de instalación y la ficha queda disponible para reinstalar el juego.
 
-Al iniciar Playnite, el plugin comprueba por separado las versiones estables del plugin y del ejecutable de Aurelia. Si hay una actualización del plugin, pulsa el aviso para abrir [Releases](https://github.com/Pirulazul/Playnite-Aurelia/releases) y descargar el nuevo archivo `.pext`. El aviso del ejecutable abre el [repositorio de Aurelia](https://github.com/Drackrath/Aurelia).
+### Actualizaciones del plugin
 
-- Puedes desmarcar **Buscar actualizaciones del plugin al iniciar Playnite** y usar **Comprobar actualizaciones del plugin** en cualquier momento. Este ajuste solo afecta al plugin.
+En la configuración, junto a **Comprobar actualizaciones del plugin**, elige la **Acción por defecto**.
+
+| Opción | Al iniciar Playnite | Al pulsar la notificación |
+| --- | --- | --- |
+| No detectar actualizaciones | Omite la comprobación del plugin | Si haces una búsqueda manual, abre [Releases](https://github.com/Pirulazul/Playnite-Aurelia/releases). |
+| Detectar (predeterminada) | Busca una versión estable más reciente | Abre la página de versiones para descargar el archivo `.pext`. |
+| Detectar e instalar | Busca una versión estable más reciente | Descarga el archivo `.pext`, verifica su tamaño, SHA-256, identificador y versión, y abre el instalador de Playnite. |
+
+El botón manual funciona en los tres modos. La descarga solo empieza al pulsar el aviso de instalación. Confirma la actualización en Playnite y reinicia cuando se solicite. Si la descarga o la verificación falla, puedes abrir GitHub desde el nuevo aviso.
+
+La comprobación del ejecutable de Aurelia es independiente. Su aviso abre el [repositorio de Aurelia](https://github.com/Drackrath/Aurelia).
+
+### Juegos y biblioteca
+
 - Con Steam como lanzador, el plugin usa `steam://rungameid/<AppID>` por defecto. Activa **Iniciar Steam en segundo plano al lanzar juegos (-silent)** para usar `steam.exe -silent -applaunch <AppID>`. Si no se encuentra el ejecutable, se usa la URI. Esta opción no oculta una ventana que ya esté abierta.
 - Si ya utilizas la biblioteca oficial de Steam, desactiva su importación antes de pulsar **Migrar las fichas de Steam a Aurelia (Steam)**. La migración cambia el proveedor de las fichas existentes y omite juegos activos y AppID duplicados. Después, actualiza la biblioteca de Playnite.
 - Elige una carpeta predeterminada o selecciona el destino al instalar. Las instalaciones y actualizaciones aparecen en Unified Download Manager. El tamaño mostrado es aproximado hasta que Aurelia comunica el volumen de la transferencia.

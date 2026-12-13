@@ -43,9 +43,12 @@ namespace AureliaSteam
             panel.Children.Add(new TextBlock {
                 Text = "Se buscan actualizaciones de juegos al iniciar Playnite y desde el menú Comprobar actualizaciones. Las descargas aparecen en Unified Download Manager.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
-            var automatic = new CheckBox { Content = "Buscar actualizaciones del plugin al iniciar Playnite", Margin = new Thickness(0, 14, 0, 6) };
-            automatic.SetBinding(CheckBox.IsCheckedProperty, new Binding("CheckPluginUpdates") { Source = settings, Mode = BindingMode.TwoWay });
-            panel.Children.Add(automatic);
+            var updates = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
+            var action = new ComboBox {
+                ItemsSource = new[] { "No detectar actualizaciones", "Detectar", "Detectar e instalar" },
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            action.SetBinding(ComboBox.SelectedIndexProperty, new Binding("PluginUpdateAction") { Source = settings, Mode = BindingMode.TwoWay });
             var manual = new Button { Content = "Comprobar actualizaciones del plugin", HorizontalAlignment = HorizontalAlignment.Left };
             var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
             manual.Click += (_, __) => {
@@ -54,9 +57,14 @@ namespace AureliaSteam
                 CheckRelease(PluginRepo, message => {
                     result.Text = message;
                     manual.IsEnabled = true;
-                });
+                }, settings.PluginUpdateAction == 2);
             };
-            panel.Children.Add(manual);
+            updates.Children.Add(manual);
+            updates.Children.Add(new Label { Content = "Acción por defecto", Target = action, Margin = new Thickness(8, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
+            updates.Children.Add(action);
+            panel.Children.Add(updates);
+            panel.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
+                Text = "La búsqueda manual siempre está disponible. Con «Detectar e instalar», pulsa la notificación para descargar el plugin y confirmar la instalación en Playnite." });
             panel.Children.Add(result);
             var migrate = new Button { Content = "Migrar las fichas de Steam a Aurelia (Steam)…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 8) };
             migrate.Click += (_, __) => MigrateSteam();
@@ -110,7 +118,7 @@ namespace AureliaSteam
         {
             private readonly AureliaPlugin plugin;
             public bool Enabled { get; set; }
-            public bool CheckPluginUpdates { get; set; }
+            public int PluginUpdateAction { get; set; }
             public bool SilentSteam { get; set; }
             public int Launcher { get; set; }
             public string Library { get; set; }
@@ -120,7 +128,7 @@ namespace AureliaSteam
             public void BeginEdit()
             {
                 Enabled = plugin.options.AutomaticUpdates;
-                CheckPluginUpdates = plugin.options.CheckPluginUpdates;
+                PluginUpdateAction = !plugin.options.CheckPluginUpdates ? 0 : plugin.options.InstallPluginOnClick ? 2 : 1;
                 SilentSteam = plugin.options.SilentSteam;
                 SelectedExecutable = plugin.options.Executable;
                 Launcher = plugin.options.LaunchWithAurelia ? 1 : 0;
@@ -142,7 +150,8 @@ namespace AureliaSteam
                 plugin.options.LaunchWithAurelia = Launcher == 1;
                 plugin.options.DefaultLibrary = Library == Ask ? null : Library;
                 plugin.options.AutomaticUpdates = Enabled;
-                plugin.options.CheckPluginUpdates = CheckPluginUpdates;
+                plugin.options.CheckPluginUpdates = PluginUpdateAction != 0;
+                plugin.options.InstallPluginOnClick = PluginUpdateAction == 2;
                 plugin.options.SilentSteam = SilentSteam;
                 plugin.SavePluginSettings(plugin.options);
             }

@@ -15,7 +15,7 @@ namespace AureliaSteam
         private const string ClientRepo = "Drackrath/Aurelia";
         private const string PluginRepo = "Pirulazul/Playnite-Aurelia";
 
-        private async void CheckRelease(string repository, Action<string> report = null)
+        private async void CheckRelease(string repository, Action<string> report = null, bool installOnClick = false)
         {
             try
             {
@@ -29,10 +29,14 @@ namespace AureliaSteam
                     return exe == null ? null : QueryClientRelease(exe);
                 }, shutdown.Token);
                 if (shutdown.IsCancellationRequested || release == null) return;
-                var notice = release.CreateNotification(repository);
+                Action install = null;
+                if (repository == PluginRepo && installOnClick)
+                    install = () => InstallPluginUpdate(release);
+                var notice = release.CreateNotification(repository, install);
                 if (notice != null) PlayniteApi.Notifications.Add(notice);
                 if (report != null)
-                    report(notice != null ? "Nueva versión del plugin disponible (" + release.Latest.Label + "). Pulsa la notificación de Playnite para abrir GitHub." :
+                    report(notice != null ? "Nueva versión del plugin disponible (" + release.Latest.Label + "). Pulsa la notificación de Playnite para " +
+                        (install == null ? "abrir GitHub." : "descargar e instalar.") :
                         "El plugin está al día. Versión instalada: " + release.Installed.Label + ".");
             }
             catch (Exception ex)
@@ -46,8 +50,9 @@ namespace AureliaSteam
         private sealed class ReleaseComparison
         {
             internal ReleaseNumber Installed, Latest;
+            internal JObject Metadata;
 
-            internal NotificationMessage CreateNotification(string repository)
+            internal NotificationMessage CreateNotification(string repository, Action install)
             {
                 if (Installed.CompareTo(Latest) >= 0) return null;
                 bool plugin = repository == PluginRepo;
@@ -55,7 +60,10 @@ namespace AureliaSteam
                 string id = plugin ? "AureliaSteam.PluginUpdate" : "AureliaSteam.ClientUpdate";
                 string component = plugin ? "del plugin" : "del ejecutable de Aurelia";
                 string text = Title + " · Hay una nueva versión " + component + " (" + Latest.Label +
-                    "). Tienes la " + Installed.Label + ". Pulsa para abrir GitHub.";
+                    "). Tienes la " + Installed.Label + ".";
+                if (plugin && install != null)
+                    return new NotificationMessage(id, text + " Pulsa para descargar e instalar.", NotificationType.Info, install);
+                text += " Pulsa para abrir GitHub.";
                 return new NotificationMessage(id, text, NotificationType.Info, () => {
                     try
                     {
@@ -100,8 +108,9 @@ namespace AureliaSteam
                 using (var response = request.GetResponse())
                 using (var reader = new StreamReader(response.GetResponseStream()))
                 {
-                    var latest = ReleaseNumber.Parse((string)JObject.Parse(reader.ReadToEnd())["tag_name"], false);
-                    return new ReleaseComparison { Installed = installed, Latest = latest };
+                    var metadata = JObject.Parse(reader.ReadToEnd());
+                    var latest = ReleaseNumber.Parse((string)metadata["tag_name"], false);
+                    return new ReleaseComparison { Installed = installed, Latest = latest, Metadata = metadata };
                 }
             }
             catch (WebException ex)
