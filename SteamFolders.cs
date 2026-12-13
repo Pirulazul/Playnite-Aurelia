@@ -33,7 +33,7 @@ namespace AureliaSteam
             string root = roots.FirstOrDefault(dir => !string.IsNullOrEmpty(dir) &&
                 Directory.Exists(Path.Combine(dir, "steamapps")));
             if (root == null)
-                throw new IOException("No se encuentra la biblioteca local de Steam.");
+                throw new IOException(Loc.Text("NoLibrary"));
             string file = Path.Combine(root, "steamapps", "libraryfolders.vdf");
             IEnumerable<string> paths = new[] { root };
             if (File.Exists(file))

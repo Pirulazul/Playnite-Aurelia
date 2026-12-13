@@ -35,15 +35,14 @@ namespace AureliaSteam
                 var notice = release.CreateNotification(repository, install);
                 if (notice != null) PlayniteApi.Notifications.Add(notice);
                 if (report != null)
-                    report(notice != null ? "Nueva versión del plugin disponible (" + release.Latest.Label + "). Pulsa la notificación de Playnite para " +
-                        (install == null ? "abrir GitHub." : "descargar e instalar.") :
-                        "El plugin está al día. Versión instalada: " + release.Installed.Label + ".");
+                    report(notice == null ? Loc.Text("CurrentPlugin", release.Installed.Label) :
+                        Loc.Text(install == null ? "ManualNotice" : "ManualInstall", release.Latest.Label));
             }
             catch (Exception ex)
             {
                 if (shutdown.IsCancellationRequested) return;
                 LogManager.GetLogger().Warn(Title + " · Error al comprobar " + repository + ". " + ex.Message);
-                if (report != null) report("No se pudo comprobar la versión del plugin. " + ex.Message);
+                if (report != null) report(Loc.Text("CheckFailed", ex.Message));
             }
         }
 
@@ -58,12 +57,10 @@ namespace AureliaSteam
                 bool plugin = repository == PluginRepo;
                 string url = "https://github.com/" + repository + (plugin ? "/releases" : "");
                 string id = plugin ? "AureliaSteam.PluginUpdate" : "AureliaSteam.ClientUpdate";
-                string component = plugin ? "del plugin" : "del ejecutable de Aurelia";
-                string text = Title + " · Hay una nueva versión " + component + " (" + Latest.Label +
-                    "). Tienes la " + Installed.Label + ".";
+                string text = Title + " · " + Loc.Text(plugin ? "PluginVersion" : "ClientVersion", Latest.Label, Installed.Label) + " ";
                 if (plugin && install != null)
-                    return new NotificationMessage(id, text + " Pulsa para descargar e instalar.", NotificationType.Info, install);
-                text += " Pulsa para abrir GitHub.";
+                    return new NotificationMessage(id, text + Loc.Text("ClickInstall"), NotificationType.Info, install);
+                text += Loc.Text("ClickOpen");
                 return new NotificationMessage(id, text, NotificationType.Info, () => {
                     try
                     {
@@ -81,9 +78,9 @@ namespace AureliaSteam
         {
             var release = QueryClientRelease(exe);
             int order = release.Installed.CompareTo(release.Latest);
-            string result = order < 0 ? "Hay una actualización disponible." :
-                order > 0 ? "La versión instalada es posterior." : "Aurelia está al día.";
-            return "Instalada: " + release.Installed.Label + " · GitHub: " + release.Latest.Label + ". " + result;
+            string result = order < 0 ? Loc.Text("HasUpdate") :
+                order > 0 ? Loc.Text("Newer") : Loc.Text("Current");
+            return Loc.Text("Comparison", release.Installed.Label, release.Latest.Label, result);
         }
 
         private static ReleaseComparison QueryClientRelease(string exe)
@@ -92,7 +89,7 @@ namespace AureliaSteam
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
             {
                 try { localText = RunJson(exe, "--version", null, timeout.Token, null); }
-                catch (OperationCanceledException) { throw new IOException("Aurelia no respondió a la consulta de versión."); }
+                catch (OperationCanceledException) { throw new IOException(Loc.Text("NoResponse")); }
             }
             return QueryRelease(ClientRepo, ReleaseNumber.Parse(localText, true));
         }
@@ -116,7 +113,7 @@ namespace AureliaSteam
             catch (WebException ex)
             {
                 using (ex.Response)
-                    throw new IOException("Instalada: " + installed.Label + ". No se pudo consultar GitHub. " + ex.Message);
+                    throw new IOException(Loc.Text("GitHubFailure", installed.Label, ex.Message));
             }
         }
 
@@ -133,7 +130,7 @@ namespace AureliaSteam
                 var match = Regex.Match((text ?? "").Trim(), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 Version core;
                 if (!match.Success || !Version.TryParse(match.Groups["core"].Value, out core))
-                    throw new InvalidDataException(cli ? "No se reconoce la versión del ejecutable." : "No se reconoce la etiqueta de versión de GitHub.");
+                    throw new InvalidDataException(cli ? Loc.Text("InvalidExeVersion") : Loc.Text("InvalidTag"));
                 return new ReleaseNumber { core = core, Label = match.Groups["label"].Value,
                     prerelease = match.Groups["pre"].Value.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries) };
             }

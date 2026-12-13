@@ -35,8 +35,7 @@ namespace AureliaSteam
                 if (!shutdown.IsCancellationRequested)
                 {
                     LogManager.GetLogger().Warn(Title + " · " + ex.Message);
-                    PlayniteApi.Dialogs.ShowErrorMessage("No se pudo iniciar la actualización del plugin. " +
-                        ex.Message + "\nPuedes descargar el paquete desde la notificación de GitHub.", Title);
+                    PlayniteApi.Dialogs.ShowErrorMessage(Loc.Text("UpgradeFailure", ex.Message), Title);
                     PlayniteApi.Notifications.Add(release.CreateNotification(PluginRepo, null));
                 }
             }
@@ -67,17 +66,17 @@ namespace AureliaSteam
             var data = release.Metadata;
             if (release.Installed.CompareTo(release.Latest) >= 0 || !Regex.IsMatch(version, @"^[0-9]+\.[0-9]+\.[0-9]+$") ||
                 (string)data["tag_name"] != "v" + version || (bool)data["draft"] || (bool)data["prerelease"])
-                throw new InvalidDataException("La versión no es una actualización estable.");
+                throw new InvalidDataException(Loc.Text("NotStable"));
 
             string name = "AureliaSteam-" + version + ".pext";
             var asset = data["assets"].OfType<JObject>().SingleOrDefault(a => (string)a["name"] == name);
             string url = "https://github.com/" + PluginRepo + "/releases/download/v" + version + "/" + name;
             if (asset == null || (string)asset["browser_download_url"] != url || (string)asset["state"] != "uploaded")
-                throw new InvalidDataException("No se encontró el paquete oficial de esta versión.");
+                throw new InvalidDataException(Loc.Text("NoPackage"));
             string digest = (string)asset["digest"];
             long size = (long)asset["size"];
             if (size <= 0 || size > 64 * 1024 * 1024 || !Regex.IsMatch(digest ?? "", "^sha256:[0-9a-fA-F]{64}$"))
-                throw new InvalidDataException("No se puede verificar el tamaño o el SHA-256 del paquete.");
+                throw new InvalidDataException(Loc.Text("CannotVerify"));
 
             string path = Path.Combine(Path.GetTempPath(), "AureliaSteam-" + Guid.NewGuid().ToString("N") + ".pext");
             var request = (HttpWebRequest)WebRequest.Create(url);
@@ -97,7 +96,7 @@ namespace AureliaSteam
                         while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
                         {
                             token.ThrowIfCancellationRequested();
-                            if (file.Length + read > size) throw new InvalidDataException("El paquete supera el tamaño anunciado.");
+                            if (file.Length + read > size) throw new InvalidDataException(Loc.Text("Oversize"));
                             file.Write(buffer, 0, read);
                         }
                         VerifyPluginPackage(file, version, size, digest);
@@ -119,20 +118,20 @@ namespace AureliaSteam
             {
                 string hash = "sha256:" + BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
                 if (file.Length != size || !hash.Equals(digest, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("El tamaño o el SHA-256 del paquete no coincide con GitHub.");
+                    throw new InvalidDataException(Loc.Text("DigestMismatch"));
             }
             file.Position = 0;
             using (var zip = new ZipArchive(file, ZipArchiveMode.Read, true))
             {
                 var manifest = zip.Entries.SingleOrDefault(e => e.FullName == "extension.yaml");
                 if (manifest == null || manifest.Length > 65536 || zip.GetEntry("AureliaSteam.dll") == null)
-                    throw new InvalidDataException("El paquete del plugin está incompleto.");
+                    throw new InvalidDataException(Loc.Text("Incomplete"));
                 using (var reader = new StreamReader(manifest.Open()))
                 {
                     var lines = reader.ReadToEnd().Split('\n').Select(line => line.Trim()).ToArray();
                     if (!lines.Contains("Id: AureliaSteam_" + AureliaId) || !lines.Contains("Version: " + version) ||
                         !lines.Contains("Module: AureliaSteam.dll"))
-                        throw new InvalidDataException("El identificador o la versión del plugin no coincide.");
+                        throw new InvalidDataException(Loc.Text("WrongPlugin"));
                 }
             }
         }

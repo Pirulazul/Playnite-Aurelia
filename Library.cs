@@ -136,14 +136,13 @@ namespace AureliaSteam
             {
                 var db = PlayniteApi.Database;
                 int count = db.Games.Count(g => g.PluginId == SteamId);
-                if (count == 0) { PlayniteApi.Dialogs.ShowMessage("No hay fichas de la integración de Steam pendientes.", Title); return; }
-                if (PlayniteApi.Dialogs.ShowMessage("Se revisarán " + count + " fichas de Steam y se cambiará su integración a Aurelia (Steam). " +
-                    "Se conservarán los archivos de los juegos y sus datos en Playnite. Desactiva la importación oficial de Steam para evitar duplicados. ¿Continuar?",
+                if (count == 0) { PlayniteApi.Dialogs.ShowMessage(Loc.Text("NoEntries"), Title); return; }
+                if (PlayniteApi.Dialogs.ShowMessage(Loc.Text("ConfirmMigration", count),
                     Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                 int moved;
                 using (db.BufferedUpdate()) moved = Migrate(db.Games, game => db.Games.Update(game));
-                PlayniteApi.Dialogs.ShowMessage("Fichas migradas: " + moved + ". Pendientes: " + (count - moved) +
-                    (count == moved ? "." : " (juegos activos, AppID duplicados o no compatibles)."), Title);
+                PlayniteApi.Dialogs.ShowMessage(Loc.Text("Migrated", moved, count - moved) +
+                    (count == moved ? "" : " " + Loc.Text("Skipped")), Title);
             }
             catch (Exception ex) { PlayniteApi.Dialogs.ShowErrorMessage(ex.Message, Title); }
         }

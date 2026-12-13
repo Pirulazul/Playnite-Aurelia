@@ -1,0 +1,61 @@
+﻿param([string]$PlayniteDirectory = "$env:LOCALAPPDATA\Playnite")
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName PresentationFramework, System.IO.Compression.FileSystem
+[void][Reflection.Assembly]::LoadFrom((Join-Path $PlayniteDirectory 'Playnite.SDK.dll'))
+[void][Reflection.Assembly]::LoadFrom((Join-Path $PlayniteDirectory 'Newtonsoft.Json.dll'))
+$version = (Select-String '^Version: (.+)$' (Join-Path $PSScriptRoot 'extension.yaml')).Matches.Groups[1].Value
+$package = [IO.Compression.ZipFile]::OpenRead((Join-Path $PSScriptRoot "dist\AureliaSteam-$version.pext"))
+$app = New-Object Windows.Application
+$assembly = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot 'dist\extension\AureliaSteam.dll'))
+$type = $assembly.GetType('AureliaSteam.AureliaPlugin')
+$instance = [Reflection.BindingFlags]'NonPublic,Instance'
+$static = [Reflection.BindingFlags]'NonPublic,Static'
+$plugin = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($type)
+$options = [Activator]::CreateInstance($assembly.GetType('AureliaSteam.Options'))
+$type.GetField('options',$instance).SetValue($plugin,$options)
+$editor = [Activator]::CreateInstance($type.GetNestedType('SettingsEditor'),$instance,$null,@($plugin),$null)
+$type.GetField('settings',$instance).SetValue($plugin,$editor)
+function Get-Placeholders([string]$text) {
+    return ([regex]::Matches($text,'\{\d+[^}]*\}').Value | Sort-Object) -join ','
+}
+try {
+    foreach ($locale in 'en_US','es_ES','fr_FR','de_DE','it_IT','pt_BR') {
+        $entry = $package.GetEntry("Localization/$locale.xaml")
+        $stream = $entry.Open()
+        try { $dict = [Windows.Markup.XamlReader]::Load($stream) } finally { $stream.Dispose() }
+        if ($locale -eq 'en_US') { $base = $dict }
+        if ($base.Count -ne $dict.Count) { throw "$locale resource count" }
+        $app.Resources.MergedDictionaries.Clear()
+        $app.Resources.MergedDictionaries.Add($base)
+        if ($dict -ne $base) { $app.Resources.MergedDictionaries.Add($dict) }
+        foreach ($key in $base.Keys) {
+            $value = $dict[$key]
+            if ([string]::IsNullOrWhiteSpace($value) -or [Playnite.SDK.ResourceProvider]::GetString($key) -cne $value) { throw "$locale missing $key" }
+            if ((Get-Placeholders $base[$key]) -ne (Get-Placeholders $value)) { throw "$locale placeholders $key" }
+            [void][string]::Format($value,1,2,3)
+        }
+        if ($dict['LOCAureliaSteamConfirmRemoval'].Split([char]10).Count -lt 5) { throw "$locale newlines" }
+        $editor.BeginEdit()
+        $view = $plugin.GetSettingsView($false)
+        $controls = $view.Content.Content.Children
+        $folders = @($controls | Where-Object { $_ -is [Windows.Controls.ComboBox] })[1]
+        if ($folders.SelectedIndex -ne 0 -or $folders.SelectedItem.Label -cne $dict['LOCAureliaSteamAsk']) { throw "$locale library" }
+        $menu = @($plugin.GetMainMenuItems($null))
+        if ($menu[0].Description -cne $dict['LOCAureliaSteamCheckUpdates']) { throw "$locale menu" }
+        $method = $type.GetMethod('DestinationTable',$static)
+        $list = [Activator]::CreateInstance($method.GetParameters()[0].ParameterType)
+        $grid = $method.Invoke($null,(,$list))
+        if ($grid.Columns[2].Header -cne $dict['LOCAureliaSteamRequired']) { throw "$locale header" }
+        $progress = [Activator]::CreateInstance($type.GetNestedType('TransferProgress','NonPublic'),$true)
+        if (!$progress.Read('{"event":"progress","state":"downloading","bytes_downloaded":1048576,"fetch_bytes":2097152}')) { throw 'progress' }
+        if ($progress.Description() -cne [string]::Format($dict['LOCAureliaSteamDownload'],1,2)) { throw "$locale download" }
+        $parse = $type.GetNestedType('ReleaseNumber','NonPublic').GetMethod('Parse',$static)
+        $release = $type.GetNestedType('ReleaseComparison','NonPublic')
+        $r = [Activator]::CreateInstance($release,$true)
+        $release.GetField('Installed',$instance).SetValue($r,$parse.Invoke($null,@('0.4.4',$false)))
+        $release.GetField('Latest',$instance).SetValue($r,$parse.Invoke($null,@('v0.5.0',$false)))
+        $notice = $release.GetMethod('CreateNotification',$instance).Invoke($r,@('Pirulazul/Playnite-Aurelia',[Action]{}))
+        if (!$notice.Text.EndsWith($dict['LOCAureliaSteamClickInstall'])) { throw "$locale notice" }
+        Write-Output "$locale $($dict.Count) OK - $($notice.Text)"
+    }
+} finally { $package.Dispose() }

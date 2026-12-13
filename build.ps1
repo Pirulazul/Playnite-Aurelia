@@ -11,7 +11,7 @@ $manifest = Join-Path $PSScriptRoot 'extension.yaml'
 $version = (Select-String '^Version: (\d+\.\d+\.\d+)$' $manifest).Matches.Groups[1].Value
 $versionSource = Join-Path $dist 'AssemblyVersion.cs'
 Set-Content -LiteralPath $versionSource -Value ('[assembly: System.Reflection.AssemblyVersion("' + $version + '")]') -Encoding ASCII
-& "$framework\csc.exe" /nologo /target:library /optimize+ /codepage:65001 "/out:$dll" "/reference:$sdk" "/reference:$ManagerDirectory\UnifiedDownloadManagerApi.dll" "/reference:$PlayniteDirectory\Newtonsoft.Json.dll" "/reference:$framework\System.Xaml.dll" "/reference:$framework\WPF\PresentationFramework.dll" "/reference:$framework\WPF\PresentationCore.dll" "/reference:$framework\WPF\WindowsBase.dll" (Join-Path $PSScriptRoot 'AureliaPlugin.cs') (Join-Path $PSScriptRoot 'SteamFolders.cs') (Join-Path $PSScriptRoot 'InstallSelector.cs') (Join-Path $PSScriptRoot 'Updates.cs') (Join-Path $PSScriptRoot 'Settings.cs') (Join-Path $PSScriptRoot 'Library.cs') /reference:System.IO.Compression.dll (Join-Path $PSScriptRoot 'PluginUpdate.cs') (Join-Path $PSScriptRoot 'VersionCheck.cs') $versionSource
+& "$framework\csc.exe" /nologo /target:library /optimize+ /codepage:65001 "/out:$dll" "/reference:$sdk" "/reference:$ManagerDirectory\UnifiedDownloadManagerApi.dll" "/reference:$PlayniteDirectory\Newtonsoft.Json.dll" "/reference:$framework\System.Xaml.dll" "/reference:$framework\WPF\PresentationFramework.dll" "/reference:$framework\WPF\PresentationCore.dll" "/reference:$framework\WPF\WindowsBase.dll" (Join-Path $PSScriptRoot 'AureliaPlugin.cs') (Join-Path $PSScriptRoot 'SteamFolders.cs') (Join-Path $PSScriptRoot 'InstallSelector.cs') (Join-Path $PSScriptRoot 'Loc.cs') (Join-Path $PSScriptRoot 'Updates.cs') (Join-Path $PSScriptRoot 'Settings.cs') (Join-Path $PSScriptRoot 'Library.cs') /reference:System.IO.Compression.dll (Join-Path $PSScriptRoot 'PluginUpdate.cs') (Join-Path $PSScriptRoot 'VersionCheck.cs') $versionSource
 if ($LASTEXITCODE -ne 0) { throw 'Error de compilación.' }
 Copy-Item -LiteralPath $manifest -Destination $stage -Force
 Copy-Item "$ManagerDirectory\UnifiedDownloadManagerApi.dll" $stage -Force
@@ -19,11 +19,20 @@ foreach ($file in 'icon.png', 'LICENSE', 'NOTICE.txt', 'UnifiedDownloadManager-L
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $stage -Force
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$locales = 'en_US', 'es_ES', 'fr_FR', 'de_DE', 'it_IT', 'pt_BR'
+$localization = Join-Path $stage 'Localization'
+New-Item $localization -ItemType Directory -Force | Out-Null
+foreach ($locale in $locales) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Localization\$locale.xaml") -Destination $localization -Force
+}
 $package = Join-Path $dist "AureliaSteam-$version.pext"
 $archive = [IO.Compression.ZipFile]::Open("$package.tmp", 'Create')
 try {
     foreach ($name in 'extension.yaml', 'icon.png', 'AureliaSteam.dll', 'UnifiedDownloadManagerApi.dll', 'UnifiedDownloadManager-LICENSE.txt', 'LICENSE', 'NOTICE.txt') {
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $stage $name), $name) | Out-Null
+    }
+    foreach ($locale in $locales) {
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $localization "$locale.xaml"), "Localization/$locale.xaml") | Out-Null
     }
 } finally { $archive.Dispose() }
 Move-Item -LiteralPath "$package.tmp" -Destination $package -Force

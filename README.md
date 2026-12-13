@@ -11,6 +11,10 @@ Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en W
 
 ## Uso
 
+### Idioma de la interfaz
+
+La interfaz sigue el idioma de Playnite. Incluye inglés, español, francés, alemán, italiano y portugués de Brasil. Para otros idiomas se utiliza el inglés. Esta opción no cambia el idioma de los juegos ni traduce los mensajes externos de Aurelia, Steam o Windows.
+
 Para desinstalar un juego, cierra Steam, termina o cancela las descargas pendientes de ese título y elige **Desinstalar** en Playnite. Revisa la carpeta que muestra la confirmación. Aurelia elimina los archivos de instalación y la ficha queda disponible para reinstalar el juego.
 
 ### Actualizaciones del plugin
@@ -39,6 +43,8 @@ La comprobación del ejecutable de Aurelia es independiente. Su aviso abre el [r
 ## Compilación
 
 Usa Windows PowerShell con .NET Framework 4.8, Playnite 10 y Unified Download Manager 1.1.1 instalados. Ejecuta ` .\build.ps1` desde la raíz del repositorio. Para instalaciones portátiles, indica las carpetas mediante `-PlayniteDirectory` y `-ManagerDirectory`. El script toma las referencias de esas instalaciones y genera el paquete en `dist`.
+
+Después de compilar, ejecuta `powershell -NoProfile -STA -File .\Test-Localization.ps1` para comprobar los seis diccionarios de `Localization` incluidos en el paquete. El script también admite `-PlayniteDirectory`. Comprueba los parámetros de los mensajes y carga controles, menús, estados de descarga y notificaciones con el SDK de Playnite sin instalar el complemento.
 
 ## Licencia
 

@@ -28,7 +28,7 @@ namespace AureliaSteam
 
             public string Label { get; private set; }
             public string DirectoryName { get; private set; }
-            public string Required { get { return Pending ? "Calculando…" : FormatSize(RequiredBytes); } }
+            public string Required { get { return Pending ? Loc.Text("Calculating") : FormatSize(RequiredBytes); } }
             public string Available { get { return FormatSize(FreeBytes); } }
             internal string Library;
             internal bool Pending = true;
@@ -46,12 +46,12 @@ namespace AureliaSteam
                 string root = GetVolumePathName(path, volume, volume.Capacity) ? volume.ToString() : Path.GetPathRoot(path);
                 var label = new StringBuilder(261);
                 bool named = GetVolumeInformation(root, label, label.Capacity, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0);
-                Label = (named && label.Length > 0 ? label.ToString() : "Sin etiqueta") + " (" + root.TrimEnd('\\') + ")";
+                Label = (named && label.Length > 0 ? label.ToString() : Loc.Text("NoLabel")) + " (" + root.TrimEnd('\\') + ")";
             }
 
             private static string FormatSize(ulong? bytes)
             {
-                if (!bytes.HasValue) return "No disponible";
+                if (!bytes.HasValue) return Loc.Text("Unavailable");
                 string[] units = { "B", "KiB", "MiB", "GiB", "TiB", "PiB" };
                 double value = bytes.Value;
                 int unit = 0;
@@ -84,7 +84,7 @@ namespace AureliaSteam
                 HeadersVisibility = DataGridHeadersVisibility.Column, GridLinesVisibility = DataGridGridLinesVisibility.None,
                 MinRowHeight = 32, ItemsSource = destinations
             };
-            string[] headings = { "Etiqueta del disco duro", "Directorio de instalación", "Espacio requerido", "Espacio disponible" };
+            string[] headings = { Loc.Text("Drive"), Loc.Text("Directory"), Loc.Text("Required"), Loc.Text("Available") };
             string[] fields = { "Label", "DirectoryName", "Required", "Available" };
             for (int i = 0; i < fields.Length; i++)
             {
@@ -105,7 +105,7 @@ namespace AureliaSteam
         private string ChooseDestination(List<InstallDestination> destinations, string exe, string appId, string gameName)
         {
             var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowCloseButton = true });
-            window.Title = "Selecciona la biblioteca de Steam · " + gameName;
+            window.Title = Loc.Text("SelectSteam", gameName);
             window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             window.SizeToContent = SizeToContent.Manual;
@@ -115,14 +115,14 @@ namespace AureliaSteam
             window.Content = panel;
             var grid = DestinationTable(destinations);
             var search = new TextBox { Margin = new Thickness(0, 0, 0, 10) };
-            var filter = new Label { Content = "_Buscar por etiqueta o directorio", Target = search };
+            var filter = new Label { Content = Loc.Text("Search"), Target = search };
             DockPanel.SetDock(filter, Dock.Top);
             DockPanel.SetDock(search, Dock.Top);
             panel.Children.Add(filter);
             panel.Children.Add(search);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var cancel = new Button { Content = "Cancelar", IsCancel = true, MinWidth = 100 };
-            var install = new Button { Content = "Instalar", IsDefault = true, MinWidth = 100, Margin = new Thickness(8, 0, 0, 0) };
+            var cancel = new Button { Content = Loc.Text("Cancel"), IsCancel = true, MinWidth = 100 };
+            var install = new Button { Content = Loc.Text("Install"), IsDefault = true, MinWidth = 100, Margin = new Thickness(8, 0, 0, 0) };
             buttons.Children.Add(cancel);
             buttons.Children.Add(install);
             DockPanel.SetDock(buttons, Dock.Bottom);
@@ -134,11 +134,11 @@ namespace AureliaSteam
             Action refresh = () => {
                 var item = grid.SelectedItem as InstallDestination;
                 install.IsEnabled = item != null && !item.Pending && !item.Insufficient;
-                status.Text = item == null ? "Selecciona una biblioteca." :
-                    item.Pending ? "Consultando el espacio de instalación con Aurelia…" :
-                    item.Insufficient ? "Espacio insuficiente. Selecciona otra biblioteca o libera espacio en el disco." :
-                    !item.RequiredBytes.HasValue || !item.FreeBytes.HasValue ? "No se pudo comprobar el espacio. Puedes continuar con la instalación." :
-                    "El espacio requerido es una estimación del tamaño en disco.";
+                status.Text = item == null ? Loc.Text("SelectLibrary") :
+                    item.Pending ? Loc.Text("Estimating") :
+                    item.Insufficient ? Loc.Text("Insufficient") :
+                    !item.RequiredBytes.HasValue || !item.FreeBytes.HasValue ? Loc.Text("UnknownSpace") :
+                    Loc.Text("Estimate");
             };
             grid.SelectionChanged += (_, __) => refresh();
             search.TextChanged += (_, __) => {

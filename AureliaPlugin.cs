@@ -74,37 +74,37 @@ namespace AureliaSteam
         private void CheckUninstall(Game game)
         {
             if (!Handles(game) || !game.IsInstalled || game.IsRunning || game.IsLaunching || game.IsInstalling)
-                throw new InvalidOperationException("El juego debe estar instalado y cerrado para desinstalarlo.");
+                throw new InvalidOperationException(Loc.Text("NotInstalled"));
             var manager = Manager;
             if (manager != null && manager.Downloads.Any(job => job.pluginId == Id.ToString() &&
                 (job.gameID == game.GameId || job.gameID == InstallPrefix + game.GameId) &&
                 (job.status == UnifiedDownloadStatus.Running || job.status == UnifiedDownloadStatus.Queued ||
                  job.status == UnifiedDownloadStatus.Paused)))
-                throw new InvalidOperationException("Cancela o termina la descarga de este juego en Unified Download Manager antes de desinstalarlo.");
+                throw new InvalidOperationException(Loc.Text("DownloadActive"));
             if (SteamClient.IsRunning())
-                throw new InvalidOperationException("Selecciona Steam → Salir y vuelve a intentar la desinstalación.");
+                throw new InvalidOperationException(Loc.Text("ExitSteam"));
         }
 
         private static string UninstallDirectory(IEnumerable<string> libraries, string appId)
         {
             var matches = libraries.Where(lib => File.Exists(Path.Combine(lib, "steamapps", "appmanifest_" + appId + ".acf"))).ToList();
             if (matches.Count > 1)
-                throw new IOException("Hay varias copias del juego. Comprueba las bibliotecas de Steam antes de desinstalar.");
+                throw new IOException(Loc.Text("MultipleCopies"));
             string directory = matches.Count == 1 ? SteamFolders.InstalledDirectory(matches[0], appId) : null;
             if (directory == null)
-                throw new IOException("No se encuentra la instalación. Comprueba la unidad y actualiza la biblioteca.");
+                throw new IOException(Loc.Text("MissingInstall"));
             return directory;
         }
 
         private static void RemoveGame(string exe, string appId, string directory, IList<string> libraries)
         {
             if (!ValidId(appId) || !string.Equals(directory, UninstallDirectory(libraries, appId), StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Ha cambiado la instalación. Vuelve a seleccionar el juego.");
+                throw new IOException(Loc.Text("InstallChanged"));
             string output = RunJson(exe, "--json uninstall " + appId, null, CancellationToken.None, null);
             var result = JObject.Parse(output);
             if ((string)result["app_id"] != appId || (bool?)result["uninstalled"] != true ||
                 libraries.Any(lib => File.Exists(Path.Combine(lib, "steamapps", "appmanifest_" + appId + ".acf"))))
-                throw new IOException("No se pudo confirmar la desinstalación. Actualiza la biblioteca para comprobar el estado del juego.");
+                throw new IOException(Loc.Text("Unconfirmed"));
         }
 
         private sealed class Uninstaller : UninstallController
@@ -113,7 +113,7 @@ namespace AureliaSteam
             public Uninstaller(AureliaPlugin plugin, Game game) : base(game)
             {
                 this.plugin = plugin;
-                Name = "Desinstalar con " + Title;
+                Name = Loc.Text("UninstallWith", Title);
             }
 
             public override void Uninstall(UninstallActionArgs args)
@@ -133,8 +133,7 @@ namespace AureliaSteam
                     string appId = Game.GameId;
                     var libraries = await Task.Run(() => SteamFolders.Libraries());
                     string directory = UninstallDirectory(libraries, appId);
-                    string prompt = "¿Desinstalar " + Game.Name + "?\n\nAurelia eliminará los archivos del juego de esta carpeta, " +
-                        "incluidos los datos locales que contenga:\n" + directory + "\n\nLa ficha se conservará en Playnite.";
+                    string prompt = Loc.Text("ConfirmRemoval", Game.Name, directory);
                     if (api.Dialogs.ShowMessage(prompt, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                         return;
                     plugin.CheckUninstall(Game);
@@ -165,17 +164,17 @@ namespace AureliaSteam
                 yield break;
             var game = args.Games[0];
             if (Handles(game) && game.IsInstalled)
-                yield return new GameMenuItem { Description = "Actualizar con " + Title,
+                yield return new GameMenuItem { Description = Loc.Text("UpdateWith", Title),
                     Action = _ => ManualUpdate(game) };
         }
 
         public override IEnumerable<MainMenuItem> GetMainMenuItems(GetMainMenuItemsArgs args)
         {
-            yield return new MainMenuItem { MenuSection = "@" + Title, Description = "Comprobar actualizaciones",
+            yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("CheckUpdates"),
                 Action = _ => CheckUpdates(true) };
-            yield return new MainMenuItem { MenuSection = "@" + Title, Description = "Seleccionar el ejecutable de Aurelia",
+            yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("SelectExe"),
                 Action = _ => SelectExecutable() };
-            yield return new MainMenuItem { MenuSection = "@" + Title, Description = "Iniciar sesión en Aurelia",
+            yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("Login"),
                 Action = _ => {
                     try {
                         var exe = Executable();
@@ -189,13 +188,13 @@ namespace AureliaSteam
         private static void StartLogin(string executable)
         {
             if (!File.Exists(executable))
-                throw new FileNotFoundException("Selecciona el ejecutable de Aurelia con el botón Buscar.");
+                throw new FileNotFoundException(Loc.Text("ChooseExe"));
             using (Process.Start(new ProcessStartInfo(executable, "login") { UseShellExecute = true })) { }
         }
 
         private string BrowseExecutable()
         {
-            return PlayniteApi.Dialogs.SelectFile("Aurelia para Windows|aurelia_windows_x86_64.exe;aurelia.exe|Ejecutables (*.exe)|*.exe");
+            return PlayniteApi.Dialogs.SelectFile(Loc.Text("WindowsExe") + "|aurelia_windows_x86_64.exe;aurelia.exe|" + Loc.Text("ExeFiles") + " (*.exe)|*.exe");
         }
 
         private string SelectExecutable()
@@ -242,8 +241,7 @@ namespace AureliaSteam
                 process.StandardOutput.BaseStream.CopyTo(Stream.Null);
                 process.WaitForExit();
                 if (process.ExitCode != 0)
-                    throw new IOException("Aurelia devolvió el código " + process.ExitCode + ".\n" +
-                        string.Join("\n", errors) + "\nComprueba tu sesión en el menú de Aurelia (Steam).");
+                    throw new IOException(Loc.Text("ExitCode", process.ExitCode, string.Join("\n", errors)));
             }
         }
 
@@ -253,7 +251,7 @@ namespace AureliaSteam
             public Installer(AureliaPlugin plugin, Game game) : base(game)
             {
                 this.plugin = plugin;
-                Name = "Instalar con " + Title;
+                Name = Loc.Text("InstallWith", Title);
             }
 
             public override void Install(InstallActionArgs args)
