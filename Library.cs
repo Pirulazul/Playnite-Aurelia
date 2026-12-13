@@ -21,7 +21,7 @@ namespace AureliaSteam
         {
             private readonly Func<bool> busy;
             internal SteamClient(Func<bool> busy) { this.busy = busy; }
-            private static string SteamExe()
+            internal static string SteamExe()
             {
                 var path = SteamFolders.Libraries().First();
                 return Path.Combine(path, "steam.exe");
@@ -53,11 +53,30 @@ namespace AureliaSteam
             var game = args.Game;
             if (!Handles(game)) yield break;
             bool aurelia = options.LaunchWithAurelia;
-            string path = aurelia ? RequiredExecutable() : "steam://rungameid/" + game.GameId;
+            string path = "steam://rungameid/" + game.GameId;
+            string arguments = null;
+            if (aurelia)
+            {
+                path = RequiredExecutable();
+                arguments = "play " + game.GameId;
+            }
+            else if (options.SilentSteam)
+            {
+                try
+                {
+                    string steam = SteamClient.SteamExe();
+                    if (File.Exists(steam))
+                    {
+                        path = steam;
+                        arguments = "-silent -applaunch " + game.GameId;
+                    }
+                }
+                catch (IOException ex) { LogManager.GetLogger().Warn("Se usará la URI de Steam. " + ex.Message); }
+            }
             yield return new AutomaticPlayController(game) {
                 Name = aurelia ? "Aurelia" : "Steam",
-                Type = aurelia ? AutomaticPlayActionType.File : AutomaticPlayActionType.Url,
-                Path = path, Arguments = aurelia ? "play " + game.GameId : null,
+                Type = arguments == null ? AutomaticPlayActionType.Url : AutomaticPlayActionType.File,
+                Path = path, Arguments = arguments,
                 TrackingMode = TrackingMode.Directory, TrackingPath = game.InstallDirectory
             };
         }

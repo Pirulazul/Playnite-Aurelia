@@ -15,7 +15,7 @@ namespace AureliaSteam
         private const string ClientRepo = "Drackrath/Aurelia";
         private const string PluginRepo = "Pirulazul/Playnite-Aurelia";
 
-        private async void CheckRelease(string repository)
+        private async void CheckRelease(string repository, Action<string> report = null)
         {
             try
             {
@@ -31,11 +31,15 @@ namespace AureliaSteam
                 if (shutdown.IsCancellationRequested || release == null) return;
                 var notice = release.CreateNotification(repository);
                 if (notice != null) PlayniteApi.Notifications.Add(notice);
+                if (report != null)
+                    report(notice != null ? "Nueva versión del plugin disponible (" + release.Latest.Label + "). Pulsa la notificación de Playnite para abrir GitHub." :
+                        "El plugin está al día. Versión instalada: " + release.Installed.Label + ".");
             }
             catch (Exception ex)
             {
-                if (!shutdown.IsCancellationRequested)
-                    LogManager.GetLogger().Warn(Title + " · Error al comprobar " + repository + ". " + ex.Message);
+                if (shutdown.IsCancellationRequested) return;
+                LogManager.GetLogger().Warn(Title + " · Error al comprobar " + repository + ". " + ex.Message);
+                if (report != null) report("No se pudo comprobar la versión del plugin. " + ex.Message);
             }
         }
 

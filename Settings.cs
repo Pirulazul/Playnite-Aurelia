@@ -18,7 +18,7 @@ namespace AureliaSteam
 
         public override UserControl GetSettingsView(bool firstRunSettings)
         {
-            var check = new CheckBox { Content = "Descargar automáticamente las actualizaciones disponibles" };
+            var check = new CheckBox { Content = "Descargar automáticamente las actualizaciones de juegos" };
             check.SetBinding(CheckBox.IsCheckedProperty, new Binding("Enabled") {
                 Source = settings, Mode = BindingMode.TwoWay });
             var panel = new StackPanel { Margin = new Thickness(12) };
@@ -27,6 +27,11 @@ namespace AureliaSteam
             var launcher = new ComboBox { ItemsSource = new[] { "Steam", "Aurelia" }, Margin = new Thickness(0, 4, 0, 12) };
             launcher.SetBinding(ComboBox.SelectedIndexProperty, new Binding("Launcher") { Source = settings, Mode = BindingMode.TwoWay });
             panel.Children.Add(launcher);
+            var silent = new CheckBox { Content = "Iniciar Steam en segundo plano al lanzar juegos (-silent)", Margin = new Thickness(0, 0, 0, 12) };
+            silent.SetBinding(CheckBox.IsCheckedProperty, new Binding("SilentSteam") { Source = settings, Mode = BindingMode.TwoWay });
+            silent.IsEnabled = launcher.SelectedIndex == 0;
+            launcher.SelectionChanged += (_, __) => silent.IsEnabled = launcher.SelectedIndex == 0;
+            panel.Children.Add(silent);
             panel.Children.Add(new TextBlock { Text = "Biblioteca de instalación predeterminada" });
             var folders = new List<string> { SettingsEditor.Ask };
             try { folders.AddRange(SteamFolders.Libraries()); } catch (IOException) { }
@@ -36,8 +41,23 @@ namespace AureliaSteam
             panel.Children.Add(library);
             panel.Children.Add(check);
             panel.Children.Add(new TextBlock {
-                Text = "Aurelia (Steam) busca actualizaciones al iniciar Playnite y desde el menú Comprobar actualizaciones. Las descargas aparecen en Unified Download Manager.",
+                Text = "Se buscan actualizaciones de juegos al iniciar Playnite y desde el menú Comprobar actualizaciones. Las descargas aparecen en Unified Download Manager.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+            var automatic = new CheckBox { Content = "Buscar actualizaciones del plugin al iniciar Playnite", Margin = new Thickness(0, 14, 0, 6) };
+            automatic.SetBinding(CheckBox.IsCheckedProperty, new Binding("CheckPluginUpdates") { Source = settings, Mode = BindingMode.TwoWay });
+            panel.Children.Add(automatic);
+            var manual = new Button { Content = "Comprobar actualizaciones del plugin", HorizontalAlignment = HorizontalAlignment.Left };
+            var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+            manual.Click += (_, __) => {
+                manual.IsEnabled = false;
+                result.Text = "Consultando GitHub…";
+                CheckRelease(PluginRepo, message => {
+                    result.Text = message;
+                    manual.IsEnabled = true;
+                });
+            };
+            panel.Children.Add(manual);
+            panel.Children.Add(result);
             var migrate = new Button { Content = "Migrar las fichas de Steam a Aurelia (Steam)…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 8) };
             migrate.Click += (_, __) => MigrateSteam();
             panel.Children.Add(migrate);
@@ -90,6 +110,8 @@ namespace AureliaSteam
         {
             private readonly AureliaPlugin plugin;
             public bool Enabled { get; set; }
+            public bool CheckPluginUpdates { get; set; }
+            public bool SilentSteam { get; set; }
             public int Launcher { get; set; }
             public string Library { get; set; }
             public string SelectedExecutable { get; set; }
@@ -98,6 +120,8 @@ namespace AureliaSteam
             public void BeginEdit()
             {
                 Enabled = plugin.options.AutomaticUpdates;
+                CheckPluginUpdates = plugin.options.CheckPluginUpdates;
+                SilentSteam = plugin.options.SilentSteam;
                 SelectedExecutable = plugin.options.Executable;
                 Launcher = plugin.options.LaunchWithAurelia ? 1 : 0;
                 Library = plugin.options.DefaultLibrary ?? Ask;
@@ -118,6 +142,8 @@ namespace AureliaSteam
                 plugin.options.LaunchWithAurelia = Launcher == 1;
                 plugin.options.DefaultLibrary = Library == Ask ? null : Library;
                 plugin.options.AutomaticUpdates = Enabled;
+                plugin.options.CheckPluginUpdates = CheckPluginUpdates;
+                plugin.options.SilentSteam = SilentSteam;
                 plugin.SavePluginSettings(plugin.options);
             }
         }

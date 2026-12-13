@@ -118,7 +118,7 @@ namespace AureliaSteam
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
         {
             PlayniteApi.MainView.UIDispatcher.BeginInvoke(new Action(() => {
-                CheckRelease(PluginRepo);
+                if (options.CheckPluginUpdates) CheckRelease(PluginRepo);
                 CheckRelease(ClientRepo);
                 var manager = Manager;
                 if (manager != null && manager.Downloads != null)
