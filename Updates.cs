@@ -52,17 +52,15 @@ namespace AureliaSteam
             {
                 var manager = Manager;
                 if (manager == null) throw new InvalidOperationException("Activa Unified Download Manager para instalar juegos.");
-                if (Executable() == null) { controller.Finish(null); return; }
+                string exe = Executable();
+                if (exe == null) { controller.Finish(null); return; }
                 var libraries = await Task.Run(() => SteamFolders.Libraries());
                 string target = libraries.FirstOrDefault(lib => string.Equals(lib, options.DefaultLibrary, StringComparison.OrdinalIgnoreCase));
-                if (target == null && (libraries.Count > 1 || !string.IsNullOrEmpty(options.DefaultLibrary)))
+                if (target == null)
                 {
-                    var items = libraries.Select(lib => new GenericItemOption(lib, "")).ToList();
-                    var choice = PlayniteApi.Dialogs.ChooseItemWithSearch(items,
-                        term => items.Where(item => item.Name.IndexOf(term ?? "", StringComparison.OrdinalIgnoreCase) >= 0).ToList(),
-                        "", "Selecciona la biblioteca de Steam");
-                    if (choice == null) { controller.Finish(null); return; }
-                    target = choice.Name;
+                    var destinations = await Task.Run(() => libraries.Select(lib => new InstallDestination(lib)).ToList());
+                    target = ChooseDestination(destinations, exe, game.GameId, game.Name);
+                    if (target == null) { controller.Finish(null); return; }
                 }
                 var existing = FindDownload(manager, game.GameId);
                 if (existing != null)
@@ -75,7 +73,7 @@ namespace AureliaSteam
                     manager.RemoveTask(existing);
                 }
                 job = new UnifiedDownload { gameID = InstallPrefix + game.GameId, name = game.Name, pluginId = Id.ToString(),
-                    sourceName = DownloadSource, fullInstallPath = target ?? libraries.First(),
+                    sourceName = DownloadSource, fullInstallPath = target,
                     activity = "Instalación en cola", status = UnifiedDownloadStatus.Queued };
                 installers.Add(job, controller);
                 job.PropertyChanged += InstallStatusChanged;

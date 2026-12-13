@@ -31,7 +31,8 @@ La comprobación del ejecutable de Aurelia es independiente. Su aviso abre el [r
 
 - Con Steam como lanzador, el plugin usa `steam://rungameid/<AppID>` por defecto. Activa **Iniciar Steam en segundo plano al lanzar juegos (-silent)** para usar `steam.exe -silent -applaunch <AppID>`. Si no se encuentra el ejecutable, se usa la URI. Esta opción no oculta una ventana que ya esté abierta.
 - Si ya utilizas la biblioteca oficial de Steam, desactiva su importación antes de pulsar **Migrar las fichas de Steam a Aurelia (Steam)**. La migración cambia el proveedor de las fichas existentes y omite juegos activos y AppID duplicados. Después, actualiza la biblioteca de Playnite.
-- Elige una carpeta predeterminada o selecciona el destino al instalar. Las instalaciones y actualizaciones aparecen en Unified Download Manager. El tamaño mostrado es aproximado hasta que Aurelia comunica el volumen de la transferencia.
+- Elige una biblioteca predeterminada para instalar directamente o selecciona **Preguntar al instalar** para comparar destinos, incluso con una sola biblioteca. Puedes buscar por etiqueta o directorio. La tabla muestra la carpeta común de instalación, el espacio en disco estimado por Aurelia y el espacio disponible para tu usuario. Si la estimación supera el espacio libre, selecciona otro destino. Si falta algún dato, puedes continuar tras leer el aviso.
+- Las instalaciones y actualizaciones aparecen en Unified Download Manager. El tamaño de descarga puede diferir del espacio en disco y es aproximado hasta que Aurelia comunica el volumen de la transferencia.
 - La búsqueda de actualizaciones se ejecuta al iniciar Playnite y desde **Comprobar actualizaciones**. La descarga automática es opcional.
 - Si Steam está abierto al iniciar o reanudar una actualización, Aurelia pausa la tarea y muestra un aviso en Playnite. Selecciona **Steam → Salir** y reanuda las tareas en Unified Download Manager.
 
