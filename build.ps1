@@ -15,14 +15,14 @@ Set-Content -LiteralPath $versionSource -Value ('[assembly: System.Reflection.As
 if ($LASTEXITCODE -ne 0) { throw 'Error de compilación.' }
 Copy-Item -LiteralPath $manifest -Destination $stage -Force
 Copy-Item "$ManagerDirectory\UnifiedDownloadManagerApi.dll" $stage -Force
-foreach ($file in 'LICENSE', 'NOTICE.txt', 'UnifiedDownloadManager-LICENSE.txt') {
+foreach ($file in 'icon.png', 'LICENSE', 'NOTICE.txt', 'UnifiedDownloadManager-LICENSE.txt') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $stage -Force
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $package = Join-Path $dist "AureliaSteam-$version.pext"
 $archive = [IO.Compression.ZipFile]::Open("$package.tmp", 'Create')
 try {
-    foreach ($name in 'extension.yaml', 'AureliaSteam.dll', 'UnifiedDownloadManagerApi.dll', 'UnifiedDownloadManager-LICENSE.txt', 'LICENSE', 'NOTICE.txt') {
+    foreach ($name in 'extension.yaml', 'icon.png', 'AureliaSteam.dll', 'UnifiedDownloadManagerApi.dll', 'UnifiedDownloadManager-LICENSE.txt', 'LICENSE', 'NOTICE.txt') {
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $stage $name), $name) | Out-Null
     }
 } finally { $archive.Dispose() }

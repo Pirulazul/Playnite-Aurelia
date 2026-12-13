@@ -1,7 +1,8 @@
 Id: AureliaSteam_830c8e97-99ec-4cb0-8710-10b61b39b433
 Name: Aurelia (Steam)
 Author: Pirulazul
-Version: 0.4.2
+Version: 0.4.3
 Module: AureliaSteam.dll
 Type: GameLibrary
 
+Icon: icon.png
