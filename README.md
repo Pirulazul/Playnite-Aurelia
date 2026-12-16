@@ -33,6 +33,10 @@ La comprobación del ejecutable de Aurelia es independiente. Su aviso abre el [r
 
 ### Juegos y biblioteca
 
+- Con Aurelia 0.6.0 o posterior, activa **Importar también juegos de las licencias de la cuenta** si quieres añadir los juegos que no aparecen en el catálogo habitual (por ejemplo, gratuitos reclamados y nunca jugados). No importa DLC, demos ni herramientas como fichas nuevas. Requiere una sesión en línea; si no está disponible o se usa una versión antigua, se conserva el catálogo habitual. La opción está desactivada por defecto.
+- Cuando Aurelia informa de la fecha de última partida, se importa sin sustituir una fecha más reciente de Playnite. Las fichas instaladas mantienen este dato al leer los manifiestos locales.
+- Si Steam comienza a descargar un juego que Aurelia estaba descargando, la tarea se pausa y aparece un aviso. Espera a que Steam termine y reanuda la tarea en Unified Download Manager. Las instalaciones completadas por Steam se detectan sin descargarlas de nuevo. Se sigue solicitando cerrar Steam antes de iniciar o reanudar una actualización.
+
 - Con Steam como lanzador, el plugin usa `steam://rungameid/<AppID>` por defecto. Activa **Iniciar Steam en segundo plano al lanzar juegos (-silent)** para usar `steam.exe -silent -applaunch <AppID>`. Si no se encuentra el ejecutable, se usa la URI. Esta opción no oculta una ventana que ya esté abierta.
 - Si ya utilizas la biblioteca oficial de Steam, desactiva su importación antes de pulsar **Migrar las fichas de Steam a Aurelia (Steam)**. La migración cambia el proveedor de las fichas existentes y omite juegos activos y AppID duplicados. Después, actualiza la biblioteca de Playnite.
 - Elige una biblioteca predeterminada para instalar directamente o selecciona **Preguntar al instalar** para comparar destinos, incluso con una sola biblioteca. Puedes buscar por etiqueta o directorio. La tabla muestra la carpeta común de instalación, el espacio en disco estimado por Aurelia y el espacio disponible para tu usuario. Si la estimación supera el espacio libre, selecciona otro destino. Si falta algún dato, puedes continuar tras leer el aviso.
@@ -45,6 +49,8 @@ La comprobación del ejecutable de Aurelia es independiente. Su aviso abre el [r
 Usa Windows PowerShell con .NET Framework 4.8, Playnite 10 y Unified Download Manager 1.1.1 instalados. Ejecuta ` .\build.ps1` desde la raíz del repositorio. Para instalaciones portátiles, indica las carpetas mediante `-PlayniteDirectory` y `-ManagerDirectory`. El script toma las referencias de esas instalaciones y genera el paquete en `dist`.
 
 Después de compilar, ejecuta `powershell -NoProfile -STA -File .\Test-Localization.ps1` para comprobar los seis diccionarios de `Localization` incluidos en el paquete. El script también admite `-PlayniteDirectory`. Comprueba los parámetros de los mensajes y carga controles, menús, estados de descarga y notificaciones con el SDK de Playnite sin instalar el complemento.
+
+Ejecuta también `powershell -NoProfile -File .\Test-Compatibility.ps1` después de compilar para comprobar la importación de licencias, las fechas de actividad y la clasificación del error 91 sin acceder a Steam.
 
 ## Licencia
 

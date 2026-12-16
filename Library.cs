@@ -84,16 +84,33 @@ namespace AureliaSteam
         public override IEnumerable<GameMetadata> GetGames(LibraryGetGamesArgs args)
         {
             var games = new Dictionary<string, GameMetadata>();
-            var steamEntries = new HashSet<string>(PlayniteApi.Database.Games.Where(g => g.PluginId == SteamId).Select(g => g.GameId));
+            var records = PlayniteApi.Database.Games.ToList();
+            var steamEntries = new HashSet<string>(records.Where(g => g.PluginId == SteamId).Select(g => g.GameId));
+            var activity = records.Where(Handles).GroupBy(g => g.GameId)
+                .ToDictionary(g => g.Key, g => g.Max(record => record.LastActivity));
             string exe = Executable(false);
             if (exe != null)
             {
                 var catalog = JArray.Parse(RunJson(exe, "--json list", null, shutdown.Token, null));
-                foreach (var row in catalog.OfType<JObject>())
+                MergeCatalog(games, catalog, steamEntries, activity, false);
+                if (options.ImportLicensedGames)
                 {
-                    string id = (string)row["app_id"];
-                    if (ValidId(id) && !steamEntries.Contains(id))
-                        games[id] = Metadata(id, (string)row["name"], null);
+                    try
+                    {
+                        // Supplement the ordinary catalog rather than replacing it: retain family-sharing and local entries.
+                        var licenses = JArray.Parse(RunJson(exe, "--json list --license --filter Game", null, shutdown.Token, null));
+                        MergeCatalog(games, licenses, steamEntries, activity, true);
+                        PlayniteApi.MainView.UIDispatcher.BeginInvoke(new Action(() =>
+                            PlayniteApi.Notifications.Remove("AureliaSteam.LicenseFallback")));
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex)
+                    {
+                        LogManager.GetLogger().Warn(Title + " · " + Loc.Text("LicenseFallback") + " " + ex.Message);
+                        PlayniteApi.MainView.UIDispatcher.BeginInvoke(new Action(() =>
+                            PlayniteApi.Notifications.Add("AureliaSteam.LicenseFallback", Title + " · " +
+                                Loc.Text("LicenseFallback"), NotificationType.Info)));
+                    }
                 }
             }
             foreach (var library in SteamFolders.Libraries())
@@ -102,16 +119,62 @@ namespace AureliaSteam
                 string id = Path.GetFileNameWithoutExtension(manifest).Substring("appmanifest_".Length);
                 if (!ValidId(id) || steamEntries.Contains(id)) continue;
                 string dir = SteamFolders.InstalledDirectory(library, id);
-                if (dir != null)
-                    games[id] = Metadata(id, SteamFolders.Values(manifest, "name").FirstOrDefault(), dir);
+                if (dir == null) continue;
+                GameMetadata game;
+                if (!games.TryGetValue(id, out game))
+                {
+                    DateTime? last;
+                    activity.TryGetValue(id, out last);
+                    games[id] = game = Metadata(id, SteamFolders.Values(manifest, "name").FirstOrDefault(), last);
+                }
+                game.IsInstalled = true;
+                game.InstallDirectory = dir;
             }
             return games.Values;
         }
 
-        private static GameMetadata Metadata(string id, string name, string directory)
+        internal static DateTime? ReadLastPlayed(JToken value)
+        {
+            uint seconds;
+            if (value == null || value.Type != JTokenType.Integer ||
+                !uint.TryParse((string)value, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out seconds) || seconds == 0)
+                return null;
+            return DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime;
+        }
+
+        private static DateTime? LatestActivity(DateTime? first, DateTime? second)
+        {
+            if (!first.HasValue) return second;
+            if (!second.HasValue) return first;
+            return first.Value.ToUniversalTime() >= second.Value.ToUniversalTime() ? first : second;
+        }
+
+        internal static void MergeCatalog(Dictionary<string, GameMetadata> games, JArray catalog,
+            HashSet<string> steamEntries, Dictionary<string, DateTime?> activity, bool licensed)
+        {
+            foreach (var row in catalog.OfType<JObject>())
+            {
+                string id = (string)row["app_id"];
+                if (!ValidId(id) || steamEntries.Contains(id)) continue;
+                // The CLI filter uses several labels. Do not import DLC/tools/demos as new game entries.
+                if (licensed && !string.Equals((string)row["pics_type"], "Game", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                DateTime? previous;
+                activity.TryGetValue(id, out previous);
+                DateTime? last = LatestActivity(previous, ReadLastPlayed(row["last_played"]));
+                GameMetadata game;
+                if (games.TryGetValue(id, out game))
+                    game.LastActivity = LatestActivity(game.LastActivity, last);
+                else
+                    games[id] = Metadata(id, (string)row["name"], last);
+            }
+        }
+
+        private static GameMetadata Metadata(string id, string name, DateTime? lastActivity)
         {
             return new GameMetadata { GameId = id, Name = name ?? id, Source = new MetadataNameProperty("Steam"),
-                IsInstalled = directory != null, InstallDirectory = directory };
+                LastActivity = lastActivity };
         }
 
         internal static int Migrate(IEnumerable<Game> records, Action<Game> save)

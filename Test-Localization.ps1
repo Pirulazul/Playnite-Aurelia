@@ -36,10 +36,16 @@ try {
         }
         if ($dict['LOCAureliaSteamConfirmRemoval'].Split([char]10).Count -lt 5) { throw "$locale newlines" }
         $editor.BeginEdit()
+        if ($editor.ImportLicensedGames) { throw 'licence import default' }
         $view = $plugin.GetSettingsView($false)
         $controls = $view.Content.Content.Children
         $folders = @($controls | Where-Object { $_ -is [Windows.Controls.ComboBox] })[1]
         if ($folders.SelectedIndex -ne 0 -or $folders.SelectedItem.Label -cne $dict['LOCAureliaSteamAsk']) { throw "$locale library" }
+        $license = @($controls | Where-Object { $_ -is [Windows.Controls.CheckBox] -and $_.Content -ceq $dict['LOCAureliaSteamImportLicensed'] })
+        if ($license.Count -ne 1 -or $license[0].IsChecked) { throw "$locale licence checkbox" }
+        $license[0].IsChecked = $true
+        if (!$editor.ImportLicensedGames) { throw "$locale licence binding" }
+        $editor.CancelEdit()
         $menu = @($plugin.GetMainMenuItems($null))
         if ($menu[0].Description -cne $dict['LOCAureliaSteamCheckUpdates']) { throw "$locale menu" }
         $method = $type.GetMethod('DestinationTable',$static)

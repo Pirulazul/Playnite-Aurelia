@@ -1,0 +1,57 @@
+param([string]$PlayniteDirectory = "$env:LOCALAPPDATA\Playnite")
+$ErrorActionPreference = 'Stop'
+[void][Reflection.Assembly]::LoadFrom((Join-Path $PlayniteDirectory 'Playnite.SDK.dll'))
+[void][Reflection.Assembly]::LoadFrom((Join-Path $PlayniteDirectory 'Newtonsoft.Json.dll'))
+$assembly = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot 'dist\extension\AureliaSteam.dll'))
+$type = $assembly.GetType('AureliaSteam.AureliaPlugin')
+$static = [Reflection.BindingFlags]'NonPublic,Static'
+function Assert([bool]$condition, [string]$message) { if (!$condition) { throw $message } }
+
+$merge = $type.GetMethod('MergeCatalog', $static)
+$parameters = $merge.GetParameters()
+$games = [Activator]::CreateInstance($parameters[0].ParameterType)
+$steam = [Activator]::CreateInstance($parameters[2].ParameterType)
+$activity = [Activator]::CreateInstance($parameters[3].ParameterType)
+[void]$steam.Add('9')
+$recent = [DateTimeOffset]::FromUnixTimeSeconds(1700000100).LocalDateTime
+$activity.Add('1', $recent)
+$normal = [Newtonsoft.Json.Linq.JArray]::Parse('[{"app_id":1,"name":"Normal","last_played":1700000000},{"app_id":2,"name":"Shared","last_played":1700000000},{"app_id":9,"name":"Official"},{"app_id":4,"name":"Never played"}]')
+[void]$merge.Invoke($null, @($games, $normal, $steam, $activity, $false))
+Assert ($games.Count -eq 3) 'Normal catalog or Steam duplicate filtering'
+Assert ($games['1'].LastActivity -eq $recent) 'Newer Playnite activity was overwritten'
+Assert ($games['2'].LastActivity -eq [DateTimeOffset]::FromUnixTimeSeconds(1700000000).LocalDateTime) 'Unix timestamp conversion'
+Assert ($null -eq $games['4'].LastActivity) 'Missing last_played should be null'
+$licenses = [Newtonsoft.Json.Linq.JArray]::Parse('[{"app_id":1,"name":"Duplicate","pics_type":"Game","last_played":1700000200},{"app_id":3,"name":"Claimed","pics_type":"game","last_played":null},{"app_id":5,"name":"DLC","pics_type":"DLC"},{"app_id":6,"name":"Demo","pics_type":"Demo"},{"app_id":7,"name":"Tool","pics_type":"Tool"},{"app_id":8,"name":"Unknown"},{"app_id":9,"name":"Official","pics_type":"Game"}]')
+[void]$merge.Invoke($null, @($games, $licenses, $steam, $activity, $true))
+Assert ($games.Count -eq 4 -and $games.ContainsKey('2') -and $games.ContainsKey('3')) 'Licence union, family sharing or type filtering'
+Assert ($games['1'].Name -eq 'Normal' -and $games['1'].LastActivity -eq [DateTimeOffset]::FromUnixTimeSeconds(1700000200).LocalDateTime) 'Duplicate merge or newer Steam activity'
+$read = $type.GetMethod('ReadLastPlayed', $static)
+foreach ($json in '0','-1','null','"invalid"','4294967296') {
+    Assert ($null -eq $read.Invoke($null, (, [Newtonsoft.Json.Linq.JToken]::Parse($json)))) "Invalid timestamp $json"
+}
+$errorMethod = $type.GetMethod('CommandError', $static)
+Assert ($errorMethod.Invoke($null,@(91,'steam_downloading')).GetType().Name -eq 'SteamDownloadingException') 'Steam download takeover classification'
+Assert ($errorMethod.Invoke($null,@(1,'other error')).GetType().Name -eq 'IOException') 'Unrelated errors should remain errors'
+$option = [Activator]::CreateInstance($assembly.GetType('AureliaSteam.Options'))
+Assert (!$option.ImportLicensedGames) 'Licence import should be opt-in'
+$folders = $assembly.GetType('AureliaSteam.SteamFolders')
+$installed = $folders.GetMethod('InstalledDirectory', $static)
+$root = Join-Path ([IO.Path]::GetTempPath()) ('AureliaCompatibility-' + [Guid]::NewGuid().ToString('N'))
+$apps = Join-Path $root 'steamapps'
+$common = Join-Path $apps 'common'
+$gameDir = Join-Path $common 'Example'
+$manifest = Join-Path $apps 'appmanifest_3.acf'
+try {
+    [void][IO.Directory]::CreateDirectory($gameDir)
+    foreach ($flag in 4, 6, 1028) {
+        [IO.File]::WriteAllLines($manifest, @('"appid" "3"', ('"StateFlags" "' + $flag + '"'), '"installdir" "Example"'))
+        $result = $installed.Invoke($null, @($root.PSObject.BaseObject,'3',$true))
+        Assert (($null -ne $result) -eq ($flag -eq 4)) "Takeover manifest flags $flag"
+    }
+} finally {
+    if ([IO.File]::Exists($manifest)) { [IO.File]::Delete($manifest) }
+    foreach ($dir in $gameDir,$common,$apps,$root) {
+        if ([IO.Directory]::Exists($dir)) { [IO.Directory]::Delete($dir) }
+    }
+}
+Write-Output 'Compatibility tests passed.'

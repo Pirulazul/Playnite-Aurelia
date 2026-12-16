@@ -43,6 +43,11 @@ namespace AureliaSteam
             library.SetBinding(ComboBox.SelectedValueProperty, new Binding("Library") { Source = settings, Mode = BindingMode.TwoWay });
             panel.Children.Add(library);
             panel.Children.Add(check);
+            var licenses = new CheckBox { Content = Loc.Text("ImportLicensed"), Margin = new Thickness(0, 8, 0, 0) };
+            licenses.SetBinding(CheckBox.IsCheckedProperty, new Binding("ImportLicensedGames") {
+                Source = settings, Mode = BindingMode.TwoWay });
+            panel.Children.Add(licenses);
+            panel.Children.Add(new TextBlock { Text = Loc.Text("ImportLicensedHelp"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
             panel.Children.Add(new TextBlock {
                 Text = Loc.Text("GamesHelp"),
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
@@ -121,6 +126,7 @@ namespace AureliaSteam
         {
             private readonly AureliaPlugin plugin;
             public bool Enabled { get; set; }
+            public bool ImportLicensedGames { get; set; }
             public int PluginUpdateAction { get; set; }
             public bool SilentSteam { get; set; }
             public int Launcher { get; set; }
@@ -130,6 +136,7 @@ namespace AureliaSteam
             public void BeginEdit()
             {
                 Enabled = plugin.options.AutomaticUpdates;
+                ImportLicensedGames = plugin.options.ImportLicensedGames;
                 PluginUpdateAction = !plugin.options.CheckPluginUpdates ? 0 : plugin.options.InstallPluginOnClick ? 2 : 1;
                 SilentSteam = plugin.options.SilentSteam;
                 SelectedExecutable = plugin.options.Executable;
@@ -152,6 +159,7 @@ namespace AureliaSteam
                 plugin.options.LaunchWithAurelia = Launcher == 1;
                 plugin.options.DefaultLibrary = string.IsNullOrEmpty(Library) ? null : Library;
                 plugin.options.AutomaticUpdates = Enabled;
+                plugin.options.ImportLicensedGames = ImportLicensedGames;
                 plugin.options.CheckPluginUpdates = PluginUpdateAction != 0;
                 plugin.options.InstallPluginOnClick = PluginUpdateAction == 2;
                 plugin.options.SilentSteam = SilentSteam;
