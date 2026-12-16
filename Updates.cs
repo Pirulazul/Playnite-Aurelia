@@ -324,10 +324,11 @@ namespace AureliaSteam
                             string command = "update " + game.GameId;
                             if (install)
                             {
+                                // Steam may have finished the download in a different library while this task was paused.
+                                string installed = libraries.Select(lib => SteamFolders.InstalledDirectory(lib, game.GameId, true)).FirstOrDefault(dir => dir != null);
+                                if (installed != null) return installed;
                                 string target = libraries.FirstOrDefault(lib => string.Equals(lib, job.fullInstallPath, StringComparison.OrdinalIgnoreCase));
                                 if (target == null) throw new IOException(Loc.Text("Reconnect"));
-                                string installed = libraries.Select(lib => SteamFolders.InstalledDirectory(lib, game.GameId)).FirstOrDefault(dir => dir != null);
-                                if (installed != null) return installed;
                                 command = "install " + game.GameId + " --library \"" + (target.EndsWith("\\") ? target + "." : target) + "\"";
                             }
                             RunTransfer(exe, command, game.GameId, linked.Token, state => {
@@ -361,6 +362,17 @@ namespace AureliaSteam
                     job.activity = install ? Loc.Text("Installed") : Loc.Text("Updated");
                     job.completedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     job.status = UnifiedDownloadStatus.Completed;
+                    plugin.PlayniteApi.Notifications.Remove("AureliaSteam.SteamDownload." + job.gameID);
+                }
+                catch (SteamDownloadingException)
+                {
+                    if (job.status == UnifiedDownloadStatus.Running)
+                    {
+                        job.activity = Loc.Text("SteamTakingOver");
+                        job.status = UnifiedDownloadStatus.Paused;
+                        plugin.PlayniteApi.Notifications.Add("AureliaSteam.SteamDownload." + job.gameID,
+                            Loc.Text("SteamTakeoverNotice", job.name), NotificationType.Info);
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -370,11 +382,27 @@ namespace AureliaSteam
                 finally { job.downloadSpeedBytes = 0; job.eta = TimeSpan.Zero; }
             }
             public Task OnCancelDownload(UnifiedDownload job) { return Task.FromResult(0); }
-            public Task OnRemoveDownloadEntry(UnifiedDownload job) { plugin.FinishInstall(job, null); return Task.FromResult(0); }
+            public Task OnRemoveDownloadEntry(UnifiedDownload job)
+            {
+                plugin.FinishInstall(job, null);
+                plugin.PlayniteApi.Notifications.Remove("AureliaSteam.SteamDownload." + job.gameID);
+                return Task.FromResult(0);
+            }
             public void OpenDownloadPropertiesWindow(UnifiedDownload job)
             {
                 plugin.PlayniteApi.Dialogs.ShowMessage(job.name + "\n" + job.activity + "\n" + job.fullInstallPath, Title);
             }
+        }
+
+        internal sealed class SteamDownloadingException : IOException
+        {
+            internal SteamDownloadingException(string message) : base(message) { }
+        }
+
+        internal static IOException CommandError(int exitCode, string output)
+        {
+            string message = "Aurelia (" + exitCode + ") " + output;
+            return exitCode == 91 ? (IOException)new SteamDownloadingException(message) : new IOException(message);
         }
 
         // Aurelia runs transfers through a daemon. Stopping only the CLI would leave the transfer active.
@@ -411,8 +439,7 @@ namespace AureliaSteam
                 string result = output.GetAwaiter().GetResult();
                 token.ThrowIfCancellationRequested();
                 if (process.ExitCode != 0)
-                    throw new IOException("Aurelia (" + process.ExitCode + ") " +
-                        (string.IsNullOrWhiteSpace(result) ? lastError : result.Trim()));
+                    throw CommandError(process.ExitCode, string.IsNullOrWhiteSpace(result) ? lastError : result.Trim());
                 return result;
             }
         }

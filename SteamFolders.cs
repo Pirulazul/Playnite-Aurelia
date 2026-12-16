@@ -53,7 +53,7 @@ namespace AureliaSteam
             catch (UnauthorizedAccessException) { return null; }
         }
 
-        internal static string InstalledDirectory(string library, string appId)
+        internal static string InstalledDirectory(string library, string appId, bool requireIdle = false)
         {
             string apps = Path.Combine(library, "steamapps");
             string manifest = Path.Combine(apps, "appmanifest_" + appId + ".acf");
@@ -76,7 +76,7 @@ namespace AureliaSteam
                 }
                 if (id != null && flags != 0 && folder != null) break;
             }
-            if (id != appId || flags == 0) return null;
+            if (id != appId || flags == 0 || (requireIdle && flags != 4)) return null;
             if (string.IsNullOrWhiteSpace(folder) || folder.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                 folder == "." || folder == "..")
                 return null;

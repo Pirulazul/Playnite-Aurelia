@@ -111,4 +111,9 @@
     <sys:String x:Key="LOCAureliaSteamGitHubFailure">Installed: {0}. Could not reach GitHub. {1}</sys:String>
     <sys:String x:Key="LOCAureliaSteamInvalidExeVersion">Unrecognized executable version.</sys:String>
     <sys:String x:Key="LOCAureliaSteamInvalidTag">Unrecognized GitHub release tag.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamImportLicensed">Also import games from account licences</sys:String>
+    <sys:String x:Key="LOCAureliaSteamImportLicensedHelp">Requires Aurelia 0.6.0 and an online session. Adds licensed games not in the regular catalog, without DLC, demos or tools.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLicenseFallback">Could not import account licences. The regular library has been retained.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSteamTakingOver">Steam is downloading this game</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSteamTakeoverNotice">Steam is downloading {0}. The Aurelia task is paused. Wait for Steam to finish and resume it in Unified Download Manager.</sys:String>
 </ResourceDictionary>
