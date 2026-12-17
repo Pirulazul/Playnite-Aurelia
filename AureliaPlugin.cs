@@ -78,7 +78,7 @@ namespace AureliaSteam
                 throw new InvalidOperationException(Loc.Text("NotInstalled"));
             var manager = Manager;
             if (manager != null && manager.Downloads.Any(job => job.pluginId == Id.ToString() &&
-                (job.gameID == game.GameId || job.gameID == InstallPrefix + game.GameId) &&
+                TransferAppId(job.gameID) == game.GameId &&
                 (job.status == UnifiedDownloadStatus.Running || job.status == UnifiedDownloadStatus.Queued ||
                  job.status == UnifiedDownloadStatus.Paused)))
                 throw new InvalidOperationException(Loc.Text("DownloadActive"));
@@ -165,8 +165,12 @@ namespace AureliaSteam
                 yield break;
             var game = args.Games[0];
             if (Handles(game) && game.IsInstalled)
+            {
                 yield return new GameMenuItem { Description = Loc.Text("UpdateWith", Title),
                     Action = _ => ManualUpdate(game) };
+                yield return new GameMenuItem { Description = Title + " · " + Loc.Text("ChangeLanguage"),
+                    Action = _ => ChangeLanguage(game) };
+            }
         }
 
         public override IEnumerable<MainMenuItem> GetMainMenuItems(GetMainMenuItemsArgs args)

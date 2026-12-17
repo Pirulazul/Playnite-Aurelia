@@ -40,8 +40,8 @@ namespace AureliaSteam
 
         private static UnifiedDownload FindDownload(IUnifiedTaskManager manager, string appId)
         {
-            return manager.GetTask(InstallPrefix + appId, AureliaId.ToString()) ??
-                manager.GetTask(appId, AureliaId.ToString());
+            return manager.Downloads.FirstOrDefault(job => job.pluginId == AureliaId.ToString() &&
+                TransferAppId(job.gameID) == appId);
         }
         private readonly Dictionary<UnifiedDownload, Installer> installers = new Dictionary<UnifiedDownload, Installer>();
 
@@ -56,12 +56,10 @@ namespace AureliaSteam
                 if (exe == null) { controller.Finish(null); return; }
                 var libraries = await Task.Run(() => SteamFolders.Libraries());
                 string target = libraries.FirstOrDefault(lib => string.Equals(lib, options.DefaultLibrary, StringComparison.OrdinalIgnoreCase));
-                if (target == null)
-                {
-                    var destinations = await Task.Run(() => libraries.Select(lib => new InstallDestination(lib)).ToList());
-                    target = ChooseDestination(destinations, exe, game.GameId, game.Name);
-                    if (target == null) { controller.Finish(null); return; }
-                }
+                var destinations = await Task.Run(() => libraries.Select(lib => new InstallDestination(lib)).ToList());
+                var choice = ChooseDestination(destinations, exe, game.GameId, game.Name, target, false);
+                if (choice == null) { controller.Finish(null); return; }
+                target = choice.Library;
                 var existing = FindDownload(manager, game.GameId);
                 if (existing != null)
                 {
@@ -72,7 +70,8 @@ namespace AureliaSteam
                     }
                     manager.RemoveTask(existing);
                 }
-                job = new UnifiedDownload { gameID = InstallPrefix + game.GameId, name = game.Name, pluginId = Id.ToString(),
+                job = new UnifiedDownload { gameID = InstallPrefix + game.GameId + (choice.Language == null ? "" : "-" + choice.Language),
+                    name = game.Name, pluginId = Id.ToString(),
                     sourceName = DownloadSource, fullInstallPath = target,
                     activity = Loc.Text("Queued"), status = UnifiedDownloadStatus.Queued };
                 installers.Add(job, controller);
@@ -306,12 +305,15 @@ namespace AureliaSteam
                 {
                     NormalizeDownload(job);
                     bool install = job.gameID.StartsWith(InstallPrefix, StringComparison.Ordinal);
-                    string appId = install ? job.gameID.Substring(InstallPrefix.Length) : job.gameID;
+                    bool change = job.gameID.StartsWith(LanguagePrefix, StringComparison.Ordinal);
+                    string appId = TransferAppId(job.gameID);
+                    if (appId == null) throw new IOException(Loc.Text("GameUnavailable"));
                     if (!install && PauseIfSteamRunning(job, plugin.PlayniteApi.Notifications)) return;
                     job.activity = Loc.Text("Preparing");
                     job.downloadSizeBytes = job.downloadedBytes = job.progress = 0;
                     var game = plugin.PlayniteApi.Database.Games.FirstOrDefault(g => Handles(g) && g.GameId == appId);
-                    if (game == null || game.IsRunning || game.IsUninstalling || (!install && !game.IsInstalled))
+                    if (game == null || game.IsRunning || game.IsUninstalling || (!install && !game.IsInstalled) ||
+                        (change && (game.IsInstalling || game.IsLaunching)))
                         throw new IOException(Loc.Text("GameUnavailable"));
                     string exe = plugin.RequiredExecutable();
                     var clock = Stopwatch.StartNew();
@@ -321,16 +323,16 @@ namespace AureliaSteam
                     {
                         string directory = await Task.Run(() => {
                             var libraries = SteamFolders.Libraries();
-                            string command = "update " + game.GameId;
+                            string target = null;
                             if (install)
                             {
                                 // Steam may have finished the download in a different library while this task was paused.
                                 string installed = libraries.Select(lib => SteamFolders.InstalledDirectory(lib, game.GameId, true)).FirstOrDefault(dir => dir != null);
                                 if (installed != null) return installed;
-                                string target = libraries.FirstOrDefault(lib => string.Equals(lib, job.fullInstallPath, StringComparison.OrdinalIgnoreCase));
+                                target = libraries.FirstOrDefault(lib => string.Equals(lib, job.fullInstallPath, StringComparison.OrdinalIgnoreCase));
                                 if (target == null) throw new IOException(Loc.Text("Reconnect"));
-                                command = "install " + game.GameId + " --library \"" + (target.EndsWith("\\") ? target + "." : target) + "\"";
                             }
+                            string command = TransferCommand(job.gameID, target);
                             RunTransfer(exe, command, game.GameId, linked.Token, state => {
                                 dispatcher.Invoke(() => {
                                     if (job.status != UnifiedDownloadStatus.Running) return;
@@ -359,7 +361,7 @@ namespace AureliaSteam
                         }
                     }
                     job.progress = 100;
-                    job.activity = install ? Loc.Text("Installed") : Loc.Text("Updated");
+                    job.activity = Loc.Text(install ? "Installed" : change ? "LanguageDone" : "Updated");
                     job.completedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     job.status = UnifiedDownloadStatus.Completed;
                     plugin.PlayniteApi.Notifications.Remove("AureliaSteam.SteamDownload." + job.gameID);

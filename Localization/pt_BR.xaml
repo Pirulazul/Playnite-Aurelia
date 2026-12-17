@@ -137,4 +137,14 @@
     <sys:String x:Key="LOCAureliaSteamSignInAgain">Entre novamente no Aurelia e tente de novo.</sys:String>
     <sys:String x:Key="LOCAureliaSteamRateLimit">O Steam limitou as solicitações. Tente mais tarde.</sys:String>
     <sys:String x:Key="LOCAureliaSteamConnection">Verifique a conexão e execute o diagnóstico do Aurelia.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamChangeLanguage">Alterar idioma do jogo…</sys:String>
+    <sys:String x:Key="LOCAureliaSteamGameLanguage">Idioma do jogo</sys:String>
+    <sys:String x:Key="LOCAureliaSteamApplyLanguage">Aplicar idioma</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageDone">Idioma alterado</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageBusy">Conclua ou cancele a transferência atual.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamNoLanguages">Não há pacotes de idiomas alternativos. Verifique as configurações do jogo.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageHelp">O idioma do Windows é selecionado quando disponível. A dublagem depende do jogo.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCurrentLanguage">Idioma atual: {0}. Feche o Steam antes de aplicar a alteração.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageUnavailable">Não foi possível consultar os idiomas do jogo.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamInstallDefault">Instalar com idioma padrão</sys:String>
 </ResourceDictionary>

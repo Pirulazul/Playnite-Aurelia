@@ -49,6 +49,14 @@ try {
         $menu = @($plugin.GetMainMenuItems($null))
         if ($menu[0].Description -cne $dict['LOCAureliaSteamCheckUpdates']) { throw "$locale menu" }
         if ($menu.Description -notcontains $dict['LOCAureliaSteamDoctor']) { throw "$locale doctor menu" }
+        $selector = [Windows.Controls.ComboBox]::new()
+        $populate = $type.GetMethod('PopulateLanguages',$static)
+        $populate.Invoke($null,@($selector,[string[]]@('english','spanish','french'),'es-ES','english'))
+        if (!$selector.IsEnabled -or $selector.SelectedValue -ne 'spanish') { throw "$locale system language" }
+        $selector.SelectedIndex = 2
+        if ($selector.SelectedValue -ne 'french') { throw "$locale language override" }
+        $populate.Invoke($null,@($selector,[string[]]@('english'),'es-ES','english'))
+        if ($selector.IsEnabled -or $selector.SelectedValue -ne 'english') { throw "$locale single language" }
         $report = $type.GetMethod('DoctorReport',$static)
         $checks = [Newtonsoft.Json.Linq.JArray]::Parse('[{"category":"steam_login","name":"private","message":"private","hint":"private","result":"fail","latency_ms":34},{"category":"private","result":"skip"}]')
         $display = $report.Invoke($null,@('0.6.2',$checks,$false))

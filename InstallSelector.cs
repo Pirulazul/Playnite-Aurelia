@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using Newtonsoft.Json.Linq;
 using Playnite.SDK;
 
 namespace AureliaSteam
@@ -60,21 +59,6 @@ namespace AureliaSteam
             }
         }
 
-        private static ulong? EstimateDiskSize(string exe, string appId, CancellationToken token)
-        {
-            try
-            {
-                string json = RunJson(exe, "--json install " + appId + " --dry-run", null, token, null);
-                var data = JObject.Parse(json);
-                ulong size;
-                if ((string)data["app_id"] == appId && ulong.TryParse((string)data["disk_size"], out size) && size > 0)
-                    return size;
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex) { LogManager.GetLogger().Warn(Title + " · No se pudo estimar el espacio. " + ex.Message); }
-            return null;
-        }
-
         private static DataGrid DestinationTable(List<InstallDestination> destinations)
         {
             var grid = new DataGrid {
@@ -102,72 +86,129 @@ namespace AureliaSteam
             return grid;
         }
 
-        private string ChooseDestination(List<InstallDestination> destinations, string exe, string appId, string gameName)
+        private static void PopulateLanguages(ComboBox selector, string[] codes, string locale, string fallback)
         {
+            var items = new List<KeyValuePair<string,string>>();
+            foreach (var code in codes)
+                items.Add(new KeyValuePair<string,string>(code, LanguageLabel(code)));
+            selector.DisplayMemberPath = "Value";
+            selector.SelectedValuePath = "Key";
+            selector.ItemsSource = items;
+            selector.IsEnabled = items.Count > 1;
+            selector.SelectedValue = PreferredLanguage(locale, codes, fallback);
+        }
+
+        private InstallChoice ChooseDestination(List<InstallDestination> destinations, string exe, string appId,
+            string gameName, string defaultLibrary, bool change)
+        {
+            bool chooseLibrary = !change && defaultLibrary == null;
             var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowCloseButton = true });
-            window.Title = Loc.Text("SelectSteam", gameName);
+            window.Title = chooseLibrary ? Loc.Text("SelectSteam", gameName) : gameName + " · " + Loc.Text("GameLanguage");
             window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             window.SizeToContent = SizeToContent.Manual;
-            window.Width = Math.Min(1020, SystemParameters.WorkArea.Width * 0.94);
-            window.Height = Math.Min(520, 265 + 36 * destinations.Count);
+            window.Width = Math.Min(chooseLibrary ? 1020 : 560, SystemParameters.WorkArea.Width * 0.94);
+            window.Height = Math.Min(SystemParameters.WorkArea.Height * 0.94,
+                chooseLibrary ? Math.Min(620, 365 + 36 * destinations.Count) : 305);
             var panel = new DockPanel { Margin = new Thickness(16) };
             window.Content = panel;
-            var grid = DestinationTable(destinations);
-            var search = new TextBox { Margin = new Thickness(0, 0, 0, 10) };
-            var filter = new Label { Content = Loc.Text("Search"), Target = search };
-            DockPanel.SetDock(filter, Dock.Top);
-            DockPanel.SetDock(search, Dock.Top);
-            panel.Children.Add(filter);
-            panel.Children.Add(search);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var cancel = new Button { Content = Loc.Text("Cancel"), IsCancel = true, MinWidth = 100 };
-            var install = new Button { Content = Loc.Text("Install"), IsDefault = true, MinWidth = 100, Margin = new Thickness(8, 0, 0, 0) };
+            var install = new Button { Content = Loc.Text(change ? "ApplyLanguage" : "Install"), IsDefault = true,
+                IsEnabled = false, MinWidth = 100, Margin = new Thickness(8, 0, 0, 0) };
             buttons.Children.Add(cancel);
             buttons.Children.Add(install);
             DockPanel.SetDock(buttons, Dock.Bottom);
             panel.Children.Add(buttons);
-            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10) };
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10),
+                Text = Loc.Text("Calculating") };
+            status.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             DockPanel.SetDock(status, Dock.Bottom);
             panel.Children.Add(status);
-            panel.Children.Add(grid);
-            Action refresh = () => {
-                var item = grid.SelectedItem as InstallDestination;
-                install.IsEnabled = item != null && !item.Pending && !item.Insufficient;
-                status.Text = item == null ? Loc.Text("SelectLibrary") :
-                    item.Pending ? Loc.Text("Estimating") :
-                    item.Insufficient ? Loc.Text("Insufficient") :
-                    !item.RequiredBytes.HasValue || !item.FreeBytes.HasValue ? Loc.Text("UnknownSpace") :
-                    Loc.Text("Estimate");
-            };
-            grid.SelectionChanged += (_, __) => refresh();
-            search.TextChanged += (_, __) => {
-                string term = search.Text.Trim();
-                grid.Items.Filter = row => {
-                    var item = (InstallDestination)row;
-                    return item.Label.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        item.DirectoryName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
+            var languages = new ComboBox { IsEnabled = false };
+            var label = new Label { Target = languages, Content = Loc.Text("GameLanguage") };
+            var languagePanel = new StackPanel();
+            languagePanel.Children.Add(label);
+            languagePanel.Children.Add(languages);
+            DockPanel.SetDock(languagePanel, Dock.Bottom);
+            panel.Children.Add(languagePanel);
+            DataGrid grid = null;
+            if (chooseLibrary)
+            {
+                grid = DestinationTable(destinations);
+                var search = new TextBox { Margin = new Thickness(0, 0, 0, 10) };
+                var filter = new Label { Content = Loc.Text("Search"), Target = search };
+                DockPanel.SetDock(filter, Dock.Top);
+                DockPanel.SetDock(search, Dock.Top);
+                panel.Children.Add(filter);
+                panel.Children.Add(search);
+                panel.Children.Add(grid);
+                search.TextChanged += (_, __) => {
+                    string term = search.Text.Trim();
+                    grid.Items.Filter = row => {
+                        var item = (InstallDestination)row;
+                        return item.Label.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            item.DirectoryName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
+                    };
+                    if (grid.SelectedItem == null && grid.Items.Count > 0) grid.SelectedIndex = 0;
                 };
-                if (grid.SelectedItem == null && grid.Items.Count > 0) grid.SelectedIndex = 0;
-                refresh();
+                grid.SelectedIndex = 0;
+            }
+
+            Preview preview = null;
+            Func<InstallDestination> destination = () => chooseLibrary ? grid.SelectedItem as InstallDestination :
+                change ? null : destinations.Find(item => item.Library == defaultLibrary);
+            Action refresh = () => {
+                if (preview == null) return;
+                var item = destination();
+                var language = languages.SelectedValue as string;
+                bool selectable = preview.Languages.Length > 1;
+                install.IsEnabled = (change ? selectable && language != preview.Installed :
+                    item != null && !item.Insufficient) && (!selectable || language != null);
+                string info = !selectable ? Loc.Text("NoLanguages") :
+                    change ? Loc.Text("CurrentLanguage", preview.Installed == null ? Loc.Text("Unavailable") : LanguageLabel(preview.Installed)) :
+                    Loc.Text("LanguageHelp");
+                if (!change)
+                    info += Environment.NewLine + (item == null ? Loc.Text("SelectLibrary") :
+                        item.Insufficient ? Loc.Text("Insufficient") :
+                        !item.RequiredBytes.HasValue || !item.FreeBytes.HasValue ? Loc.Text("UnknownSpace") : Loc.Text("Estimate"));
+                status.Text = info;
             };
-            grid.SelectedIndex = 0;
-            refresh();
+            if (chooseLibrary) grid.SelectionChanged += (_, __) => refresh();
+            languages.SelectionChanged += (_, __) => refresh();
             install.Click += (_, __) => window.DialogResult = true;
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token))
             {
                 window.Loaded += async (_, __) => {
-                    timeout.CancelAfter(TimeSpan.FromSeconds(12));
+                    timeout.CancelAfter(TimeSpan.FromSeconds(30));
                     var token = timeout.Token;
-                    ulong? estimate = await Task.Run(() => EstimateDiskSize(exe, appId, token));
+                    try { preview = await Task.Run(() => LoadPreview(exe, appId, token)); }
+                    catch (Exception ex)
+                    {
+                        if (!window.IsVisible) return;
+                        status.Text = Loc.Text("LanguageUnavailable") + Environment.NewLine + ex.GetBaseException().Message;
+                        if (!change) {
+                            install.Content = Loc.Text("InstallDefault");
+                            install.IsEnabled = destination() != null;
+                            if (chooseLibrary) grid.SelectionChanged += (sender, args) => install.IsEnabled = destination() != null;
+                        }
+                        return;
+                    }
                     if (!window.IsVisible) return;
-                    foreach (var item in destinations) { item.RequiredBytes = estimate; item.Pending = false; }
-                    grid.Items.Refresh();
+                    if (!change)
+                        foreach (var item in destinations) { item.RequiredBytes = preview.Size; item.Pending = false; }
+                    if (chooseLibrary) grid.Items.Refresh();
+                    PopulateLanguages(languages, preview.Languages, ClientLocale.WindowsName(), preview.Default);
                     refresh();
+                    if (!change && !chooseLibrary && preview.Languages.Length == 1 && install.IsEnabled) window.DialogResult = true;
                 };
                 try
                 {
-                    return window.ShowDialog() == true ? ((InstallDestination)grid.SelectedItem).Library : null;
+                    if (window.ShowDialog() != true) return null;
+                    return new InstallChoice {
+                        Library = change ? null : destination().Library,
+                        Language = languages.IsEnabled ? (string)languages.SelectedValue : null
+                    };
                 }
                 finally { timeout.Cancel(); }
             }

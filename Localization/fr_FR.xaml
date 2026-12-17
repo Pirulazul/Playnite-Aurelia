@@ -137,4 +137,14 @@
     <sys:String x:Key="LOCAureliaSteamSignInAgain">Reconnectez-vous à Aurelia et réessayez.</sys:String>
     <sys:String x:Key="LOCAureliaSteamRateLimit">Steam limite les requêtes. Réessayez plus tard.</sys:String>
     <sys:String x:Key="LOCAureliaSteamConnection">Vérifiez la connexion et lancez le diagnostic Aurelia.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamChangeLanguage">Changer la langue du jeu…</sys:String>
+    <sys:String x:Key="LOCAureliaSteamGameLanguage">Langue du jeu</sys:String>
+    <sys:String x:Key="LOCAureliaSteamApplyLanguage">Appliquer la langue</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageDone">Langue modifiée</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageBusy">Terminez ou annulez le transfert en cours.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamNoLanguages">Aucun pack de langue alternatif. Vérifiez les paramètres du jeu.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageHelp">La langue de Windows est privilégiée si disponible. Le doublage dépend du jeu.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCurrentLanguage">Langue actuelle : {0}. Fermez Steam avant d’appliquer la modification.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageUnavailable">Impossible de récupérer les langues du jeu.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamInstallDefault">Installer avec la langue par défaut</sys:String>
 </ResourceDictionary>

@@ -2,6 +2,12 @@
 
 Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en Windows. Usa [Aurelia](https://github.com/Drackrath/Aurelia) para las descargas y permite elegir Steam o Aurelia como lanzador global.
 
+## Idioma de los juegos
+
+Al instalar, el complemento consulta los paquetes de Windows disponibles en Aurelia y preselecciona el idioma de Windows si está disponible. Si no hay coincidencia, se usa la propuesta de Aurelia. Con una biblioteca predeterminada también puedes elegir el idioma cuando hay varias opciones. El idioma elegido se conserva en las tareas de Unified Download Manager.
+
+Para cambiar un juego instalado, cierra el juego y Steam, pulsa el botón derecho en su ficha y elige **Aurelia (Steam) · Cambiar idioma del juego…**. Selecciona el idioma y pulsa **Aplicar idioma**. Aurelia descarga los paquetes necesarios y conserva los archivos comunes. Los idiomas disponibles dependen del juego y no siempre incluyen doblaje. Algunos juegos se configuran desde sus propios ajustes.
+
 ## Diagnóstico y errores de descarga
 
 Con Aurelia 0.6.2 o posterior, pulsa **Diagnóstico de Aurelia** en los ajustes o en el menú del complemento. La comprobación se ejecuta bajo demanda y consulta la red. Puedes repetirla desde la ventana de resultados. Si falla la red, el informe sigue mostrando las comprobaciones disponibles.
