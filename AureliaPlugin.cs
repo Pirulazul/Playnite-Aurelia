@@ -173,6 +173,8 @@ namespace AureliaSteam
         {
             yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("CheckUpdates"),
                 Action = _ => CheckUpdates(true) };
+            yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("Doctor"),
+                Action = _ => ShowDoctor(Executable(false)) };
             yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("SelectExe"),
                 Action = _ => SelectExecutable() };
             yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("Login"),
@@ -190,7 +192,22 @@ namespace AureliaSteam
         {
             if (!File.Exists(executable))
                 throw new FileNotFoundException(Loc.Text("ChooseExe"));
-            using (Process.Start(new ProcessStartInfo(executable, "login") { UseShellExecute = true })) { }
+            var info = new ProcessStartInfo(executable, "login") { UseShellExecute = false };
+            ConfigureDaemon(info, false);
+            using (Process.Start(info)) { }
+        }
+
+        private static void ConfigureDaemon(ProcessStartInfo info, bool transfer)
+        {
+            ClientLocale.Apply(info);
+            // Only change the child environment. The daemon inherits its idle timeout
+            // when spawned and checks for active work before exiting.
+            if (transfer)
+            {
+                info.EnvironmentVariables.Remove("AURELIA_NO_DAEMON");
+                info.EnvironmentVariables["AURELIA_DAEMON_IDLE_TIMEOUT"] = "1";
+            }
+            else info.EnvironmentVariables["AURELIA_NO_DAEMON"] = "1";
         }
 
         private string BrowseExecutable()
@@ -227,6 +244,7 @@ namespace AureliaSteam
         {
             var settings = new ProcessStartInfo(exe, arguments) { UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            ConfigureDaemon(settings, true); // install stop must reach the transfer's session
             using (var process = new Process { StartInfo = settings })
             {
                 var errors = new Queue<string>();

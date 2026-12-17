@@ -116,4 +116,25 @@
     <sys:String x:Key="LOCAureliaSteamLicenseFallback">Could not import account licences. The regular library has been retained.</sys:String>
     <sys:String x:Key="LOCAureliaSteamSteamTakingOver">Steam is downloading this game</sys:String>
     <sys:String x:Key="LOCAureliaSteamSteamTakeoverNotice">Steam is downloading {0}. The Aurelia task is paused. Wait for Steam to finish and resume it in Unified Download Manager.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDoctor">Aurelia diagnostics</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCopyReport">Copy report</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRunAgain">Run again</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDiagnosing">Checking Aurelia and Steam…</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCopyScope">The standard copy omits accounts, paths and download location.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamFullReport">Copy full text including personal data</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRegionAuto">Download region · Automatic · {0} ({1})</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRegionManual">Download region · Manual · {0} ({1})</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRegionUnknown">Download region · Unavailable</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCopiedReport">Report copied.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamInvalidReport">Aurelia returned an invalid report.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDoctorVersion">Diagnostics require Aurelia 0.6.2 or later.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDoctorTimeout">Diagnostics timed out after 60 seconds.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamResult_ok">OK</sys:String>
+    <sys:String x:Key="LOCAureliaSteamResult_warn">Warning</sys:String>
+    <sys:String x:Key="LOCAureliaSteamResult_fail">Failed</sys:String>
+    <sys:String x:Key="LOCAureliaSteamResult_skip">Skipped</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDenied">Steam denied access. Check your game licences.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSignInAgain">Sign in to Aurelia again and retry.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRateLimit">Steam is limiting requests. Try again later.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamConnection">Check your connection and run Aurelia diagnostics.</sys:String>
 </ResourceDictionary>

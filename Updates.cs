@@ -401,8 +401,48 @@ namespace AureliaSteam
 
         internal static IOException CommandError(int exitCode, string output)
         {
-            string message = "Aurelia (" + exitCode + ") " + output;
-            return exitCode == 91 ? (IOException)new SteamDownloadingException(message) : new IOException(message);
+            string prefix = "Aurelia (" + exitCode + ") ";
+            if (exitCode == 91) return new SteamDownloadingException(prefix + output);
+            string kind = null, detail = output;
+            // Transfers can emit several JSON lines before the final error.
+            foreach (var line in (output ?? "").Split('\n').Reverse())
+            {
+                if (!line.TrimStart().StartsWith("{", StringComparison.Ordinal)) continue;
+                JObject error;
+                try { error = JObject.Parse(line); }
+                catch (Newtonsoft.Json.JsonException) { continue; }
+                if (error["error"] == null) continue;
+                kind = Convert.ToString(error["type"]);
+                detail = Convert.ToString(error["error"]);
+                break;
+            }
+            if (string.IsNullOrEmpty(kind))
+            {
+                switch (exitCode)
+                {
+                    case 75: kind = "rate_limited"; break;
+                    case 77: kind = "auth_required"; break;
+                    case 80: kind = "login_denied"; break;
+                    case 81: kind = "login_expired"; break;
+                    case 82: kind = "timeout"; break;
+                    case 85: kind = "disk_full"; break;
+                    case 86: kind = "offline"; break;
+                    case 89: kind = "steam_running"; break;
+                }
+            }
+            string key = null;
+            switch (kind)
+            {
+                case "steam_downloading": return new SteamDownloadingException(prefix + detail);
+                case "access_denied": key = "Denied"; break;
+                case "auth_required": case "login_denied": case "login_expired": key = "SignInAgain"; break;
+                case "rate_limited": key = "RateLimit"; break;
+                case "offline": case "timeout": case "network_timeout": key = "Connection"; break;
+                case "disk_full": key = "Insufficient"; break;
+                case "steam_running": key = "SteamOpen"; break;
+            }
+            if (key == null) return new IOException(prefix + detail);
+            return new IOException(Loc.Text(key) + Environment.NewLine + prefix + kind + " · " + detail);
         }
 
         // Aurelia runs transfers through a daemon. Stopping only the CLI would leave the transfer active.
@@ -412,6 +452,7 @@ namespace AureliaSteam
             var info = new ProcessStartInfo(exe, arguments) { CreateNoWindow = true, UseShellExecute = false,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
+            ConfigureDaemon(info, appId != null);
             using (var process = Process.Start(info))
             {
                 process.StandardInput.Close();
@@ -438,6 +479,9 @@ namespace AureliaSteam
                 errors.GetAwaiter().GetResult();
                 string result = output.GetAwaiter().GetResult();
                 token.ThrowIfCancellationRequested();
+                // doctor exits 1 after reporting failed network checks in its JSON array.
+                if (process.ExitCode == 1 && arguments == "--json doctor" &&
+                    result.TrimStart().StartsWith("[", StringComparison.Ordinal)) return result;
                 if (process.ExitCode != 0)
                     throw CommandError(process.ExitCode, string.IsNullOrWhiteSpace(result) ? lastError : result.Trim());
                 return result;

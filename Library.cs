@@ -57,8 +57,9 @@ namespace AureliaSteam
             string arguments = null;
             if (aurelia)
             {
-                path = RequiredExecutable();
-                arguments = "play " + game.GameId;
+                // AutomaticPlayController has no per-action environment properties.
+                arguments = "\"" + RequiredExecutable() + "\" " + game.GameId;
+                path = Path.Combine(Path.GetDirectoryName(typeof(AureliaPlugin).Assembly.Location), "AureliaPlay.exe");
             }
             else if (options.SilentSteam)
             {

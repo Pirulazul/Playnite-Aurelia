@@ -118,6 +118,9 @@ namespace AureliaSteam
             buttons.Children.Add(browse);
             buttons.Children.Add(login);
             buttons.Children.Add(compare);
+            var doctor = new Button { Content = Loc.Text("Doctor"), Margin = new Thickness(8, 0, 0, 0) };
+            doctor.Click += (_, __) => ShowDoctor(path.Text);
+            buttons.Children.Add(doctor);
             panel.Children.Add(buttons);
             panel.Children.Add(status);
         }

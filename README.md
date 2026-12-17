@@ -2,6 +2,20 @@
 
 Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en Windows. Usa [Aurelia](https://github.com/Drackrath/Aurelia) para las descargas y permite elegir Steam o Aurelia como lanzador global.
 
+## Diagnóstico y errores de descarga
+
+Con Aurelia 0.6.2 o posterior, pulsa **Diagnóstico de Aurelia** en los ajustes o en el menú del complemento. La comprobación se ejecuta bajo demanda y consulta la red. Puedes repetirla desde la ventana de resultados. Si falla la red, el informe sigue mostrando las comprobaciones disponibles.
+
+**Copiar informe** conserva los nombres de comprobaciones conocidos, los resultados, los tiempos y detalles filtrados. La opción de texto completo incluye datos personales, rutas e identificadores de cuenta. Se desmarca después de copiar.
+
+El complemento pasa el formato regional de Windows a Aurelia cuando falta un idioma en LANG o su valor es C o POSIX. Las preferencias explícitas de Aurelia tienen prioridad. El país mostrado en el diagnóstico se usa para los precios. La región de descarga se consulta por separado y sigue en automático salvo que el usuario la haya fijado.
+
+## Uso del daemon
+
+El complemento usa el daemon para instalar y actualizar juegos y para detener esas transferencias. La importación, la búsqueda de actualizaciones, el cálculo de espacio, el inicio de sesión, la desinstalación y el lanzamiento de juegos se ejecutan sin daemon. La opción de lanzamiento con Aurelia usa el auxiliar local `AureliaPlay.exe` para aplicar este ajuste solo al proceso hijo.
+
+Los daemons que arranca el complemento reciben un tiempo de inactividad de un minuto. Aurelia revisa el estado cada 30 segundos y aplaza el cierre mientras haya actividad. Un daemon iniciado anteriormente o desde otra aplicación conserva su propia configuración.
+
 ## Instalación
 
 1. Instala el cliente de Steam y configura tus carpetas de biblioteca. Instala [Unified Download Manager](https://github.com/hawkeye116477/playnite-unifiedDownloadManager-plugin/releases/tag/1.1.1) en Playnite.

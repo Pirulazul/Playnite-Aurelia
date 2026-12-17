@@ -116,4 +116,25 @@
     <sys:String x:Key="LOCAureliaSteamLicenseFallback">Impossibile importare le licenze dell’account. La libreria normale è stata mantenuta.</sys:String>
     <sys:String x:Key="LOCAureliaSteamSteamTakingOver">Steam sta scaricando questo gioco</sys:String>
     <sys:String x:Key="LOCAureliaSteamSteamTakeoverNotice">Steam sta scaricando {0}. L’attività di Aurelia è in pausa. Attendi che Steam finisca e riprendila in Unified Download Manager.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDoctor">Diagnostica Aurelia</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCopyReport">Copia rapporto</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRunAgain">Ripeti diagnosi</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDiagnosing">Verifica di Aurelia e Steam…</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCopyScope">La copia standard esclude account, percorsi e località di download.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamFullReport">Copia il testo completo con i dati personali</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRegionAuto">Regione di download · Automatica · {0} ({1})</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRegionManual">Regione di download · Manuale · {0} ({1})</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRegionUnknown">Regione di download · Non disponibile</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCopiedReport">Rapporto copiato.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamInvalidReport">Rapporto Aurelia non valido.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDoctorVersion">La diagnosi richiede Aurelia 0.6.2 o successiva.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDoctorTimeout">Tempo scaduto dopo 60 secondi.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamResult_ok">OK</sys:String>
+    <sys:String x:Key="LOCAureliaSteamResult_warn">Avviso</sys:String>
+    <sys:String x:Key="LOCAureliaSteamResult_fail">Errore</sys:String>
+    <sys:String x:Key="LOCAureliaSteamResult_skip">Ignorato</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDenied">Steam ha negato l’accesso. Controlla le licenze del gioco.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSignInAgain">Accedi di nuovo ad Aurelia e riprova.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRateLimit">Steam limita le richieste. Riprova più tardi.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamConnection">Controlla la connessione e avvia la diagnostica Aurelia.</sys:String>
 </ResourceDictionary>

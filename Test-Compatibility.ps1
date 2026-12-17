@@ -7,6 +7,24 @@ $type = $assembly.GetType('AureliaSteam.AureliaPlugin')
 $static = [Reflection.BindingFlags]'NonPublic,Static'
 function Assert([bool]$condition, [string]$message) { if (!$condition) { throw $message } }
 
+$policy = $type.GetMethod('ConfigureDaemon', $static)
+foreach ($transfer in $false, $true) {
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.UseShellExecute = $false
+    $info.EnvironmentVariables['AURELIA_NO_DAEMON'] = '0'
+    $info.EnvironmentVariables['LANG'] = 'C.UTF-8'
+    $policy.Invoke($null, @($info.PSObject.BaseObject, $transfer))
+    Assert ($info.EnvironmentVariables['LANG'] -ne 'C.UTF-8') 'Missing locale fallback'
+    $info.EnvironmentVariables['LANG'] = 'fr_FR.UTF-8'
+    $policy.Invoke($null, @($info.PSObject.BaseObject, $transfer))
+    Assert ($info.EnvironmentVariables['LANG'] -eq 'fr_FR.UTF-8') 'Explicit locale overwritten'
+    if ($transfer) {
+        Assert (!$info.EnvironmentVariables.ContainsKey('AURELIA_NO_DAEMON')) 'Transfer cannot reach daemon'
+        Assert ($info.EnvironmentVariables['AURELIA_DAEMON_IDLE_TIMEOUT'] -eq '1') 'Idle timeout'
+    } else {
+        Assert ($info.EnvironmentVariables['AURELIA_NO_DAEMON'] -eq '1') 'Query can spawn daemon'
+    }
+}
 $merge = $type.GetMethod('MergeCatalog', $static)
 $parameters = $merge.GetParameters()
 $games = [Activator]::CreateInstance($parameters[0].ParameterType)

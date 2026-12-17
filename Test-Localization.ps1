@@ -48,6 +48,20 @@ try {
         $editor.CancelEdit()
         $menu = @($plugin.GetMainMenuItems($null))
         if ($menu[0].Description -cne $dict['LOCAureliaSteamCheckUpdates']) { throw "$locale menu" }
+        if ($menu.Description -notcontains $dict['LOCAureliaSteamDoctor']) { throw "$locale doctor menu" }
+        $report = $type.GetMethod('DoctorReport',$static)
+        $checks = [Newtonsoft.Json.Linq.JArray]::Parse('[{"category":"steam_login","name":"private","message":"private","hint":"private","result":"fail","latency_ms":34},{"category":"private","result":"skip"}]')
+        $display = $report.Invoke($null,@('0.6.2',$checks,$false))
+        $summary = $report.Invoke($null,@('0.6.2',$checks,$true))
+        if (!$display.Contains($dict['LOCAureliaSteamResult_fail']) -or !$display.Contains('private')) { throw "$locale details" }
+        if ($summary.Contains('private') -or !$summary.Contains('steam_login   34 ms')) { throw "$locale report privacy" }
+        $err = $type.GetMethod('CommandError',$static)
+        $denied = $err.Invoke($null,@(1,("{0}{1}{2}" -f '{"event":"progress"}', [Environment]::NewLine, '{"error":"denied","type":"access_denied"}')))
+        if (!$denied.Message.StartsWith($dict['LOCAureliaSteamDenied'])) { throw "$locale access_denied" }
+        foreach ($code in 75,77,80,81,82,85,86,89) {
+            $failure = $err.Invoke($null,@($code,'details'))
+            if ($failure.Message.StartsWith('Aurelia (') -or !$failure.Message.Contains('details')) { throw "$locale error $code" }
+        }
         $method = $type.GetMethod('DestinationTable',$static)
         $list = [Activator]::CreateInstance($method.GetParameters()[0].ParameterType)
         $grid = $method.Invoke($null,(,$list))
