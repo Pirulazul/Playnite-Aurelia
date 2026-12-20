@@ -1,0 +1,10 @@
+AddonId: AureliaSteam_830c8e97-99ec-4cb0-8710-10b61b39b433
+Packages:
+  - Version: 0.5.6
+    RequiredApiVersion: 6.20.0
+    ReleaseDate: 2026-12-20
+    PackageUrl: https://github.com/Pirulazul/Playnite-Aurelia/releases/download/v0.5.6/AureliaSteam-0.5.6.pext
+    Changelog:
+      - Verify and repair installed games from the game context menu.
+      - Track verification in Unified Download Manager and resume after closing Steam.
+      - Prevent conflicting tasks and warn before replacing modified files.

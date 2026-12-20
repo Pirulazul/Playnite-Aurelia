@@ -79,14 +79,13 @@ namespace AureliaSteam
             var manager = Manager;
             if (manager != null && manager.Downloads.Any(job => job.pluginId == Id.ToString() &&
                 TransferAppId(job.gameID) == game.GameId &&
-                (job.status == UnifiedDownloadStatus.Running || job.status == UnifiedDownloadStatus.Queued ||
-                 job.status == UnifiedDownloadStatus.Paused)))
+                ActiveTask(job)))
                 throw new InvalidOperationException(Loc.Text("DownloadActive"));
             if (SteamClient.IsRunning())
                 throw new InvalidOperationException(Loc.Text("ExitSteam"));
         }
 
-        private static string UninstallDirectory(IEnumerable<string> libraries, string appId)
+        private static string SingleInstallDirectory(IEnumerable<string> libraries, string appId)
         {
             var matches = libraries.Where(lib => File.Exists(Path.Combine(lib, "steamapps", "appmanifest_" + appId + ".acf"))).ToList();
             if (matches.Count > 1)
@@ -99,7 +98,7 @@ namespace AureliaSteam
 
         private static void RemoveGame(string exe, string appId, string directory, IList<string> libraries)
         {
-            if (!ValidId(appId) || !string.Equals(directory, UninstallDirectory(libraries, appId), StringComparison.OrdinalIgnoreCase))
+            if (!ValidId(appId) || !string.Equals(directory, SingleInstallDirectory(libraries, appId), StringComparison.OrdinalIgnoreCase))
                 throw new IOException(Loc.Text("InstallChanged"));
             string output = RunJson(exe, "--json uninstall " + appId, null, CancellationToken.None, null);
             var result = JObject.Parse(output);
@@ -133,7 +132,7 @@ namespace AureliaSteam
                     if (exe == null) return;
                     string appId = Game.GameId;
                     var libraries = await Task.Run(() => SteamFolders.Libraries());
-                    string directory = UninstallDirectory(libraries, appId);
+                    string directory = SingleInstallDirectory(libraries, appId);
                     string prompt = Loc.Text("ConfirmRemoval", Game.Name, directory);
                     if (api.Dialogs.ShowMessage(prompt, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                         return;
@@ -168,6 +167,8 @@ namespace AureliaSteam
             {
                 yield return new GameMenuItem { Description = Loc.Text("UpdateWith", Title),
                     Action = _ => ManualUpdate(game) };
+                yield return new GameMenuItem { Description = Loc.Text("VerifyWith", Title),
+                    Action = _ => ManualVerify(game) };
                 yield return new GameMenuItem { Description = Title + " · " + Loc.Text("ChangeLanguage"),
                     Action = _ => ChangeLanguage(game) };
             }

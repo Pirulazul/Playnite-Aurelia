@@ -49,6 +49,30 @@ try {
         $menu = @($plugin.GetMainMenuItems($null))
         if ($menu[0].Description -cne $dict['LOCAureliaSteamCheckUpdates']) { throw "$locale menu" }
         if ($menu.Description -notcontains $dict['LOCAureliaSteamDoctor']) { throw "$locale doctor menu" }
+        $game = [Playnite.SDK.Models.Game]::new()
+        $game.GameId = '550'
+        $game.PluginId = $plugin.Id
+        $game.IsInstalled = $true
+        $context = [Activator]::CreateInstance($type.GetMethod('GetGameMenuItems').GetParameters()[0].ParameterType)
+        $context.Games = [Collections.Generic.List[Playnite.SDK.Models.Game]]::new()
+        $context.Games.Add($game)
+        $items = @($plugin.GetGameMenuItems($context))
+        if ($items.Description -notcontains ($dict['LOCAureliaSteamVerifyWith'] -f $plugin.Name) -or
+            $items.Description -notcontains ($plugin.Name + ' · ' + $dict['LOCAureliaSteamChangeLanguage'])) { throw "$locale game menu" }
+        $canVerify = $type.GetMethod('CanVerify',$static)
+        if (!$canVerify.Invoke($null,@($game))) { throw "$locale installed game" }
+        foreach ($flag in 'IsRunning','IsInstalling','IsLaunching','IsUninstalling') {
+            $game.$flag = $true
+            if ($canVerify.Invoke($null,@($game))) { throw "$locale $flag" }
+            $game.$flag = $false
+        }
+        $game.IsInstalled = $false
+        if (@($plugin.GetGameMenuItems($context)).Count) { throw "$locale uninstalled game" }
+        $confirm = $type.GetMethod('ConfirmVerification',$static)
+        foreach ($invalid in '{"app_id":551,"status":"verified"}','{"app_id":550,"status":"updated"}','{}','') {
+            try { $confirm.Invoke($null,@($invalid,'550')); throw 'Unexpected success' }
+            catch { if ($_.Exception.GetBaseException().Message -cne $dict['LOCAureliaSteamVerifyFailed']) { throw } }
+        }
         $selector = [Windows.Controls.ComboBox]::new()
         $populate = $type.GetMethod('PopulateLanguages',$static)
         $populate.Invoke($null,@($selector,[string[]]@('english','spanish','french'),'es-ES','english'))
@@ -75,6 +99,8 @@ try {
         $grid = $method.Invoke($null,(,$list))
         if ($grid.Columns[2].Header -cne $dict['LOCAureliaSteamRequired']) { throw "$locale header" }
         $progress = [Activator]::CreateInstance($type.GetNestedType('TransferProgress','NonPublic'),$true)
+        if (!$progress.Read('{"event":"progress","state":"verifying","percent":42}') -or
+            $progress.Description($true) -cne $dict['LOCAureliaSteamVerifying'] -or $progress.Percent -ne 42) { throw "$locale verifying" }
         if (!$progress.Read('{"event":"progress","state":"downloading","bytes_downloaded":1048576,"fetch_bytes":2097152}')) { throw 'progress' }
         if ($progress.Description() -cne [string]::Format($dict['LOCAureliaSteamDownload'],1,2)) { throw "$locale download" }
         $parse = $type.GetNestedType('ReleaseNumber','NonPublic').GetMethod('Parse',$static)

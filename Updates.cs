@@ -27,6 +27,7 @@ namespace AureliaSteam
         private bool checking;
         private const string DownloadSource = "Steam";
         private const string InstallPrefix = "install-";
+        private const string VerifyPrefix = "verify-";
         private const string LegacyInstallSource = "Steam (Aurelia) · Instalación";
 
         // UDM persists the task ID across restarts. Keep the operation independent of the display label.
@@ -40,8 +41,18 @@ namespace AureliaSteam
 
         private static UnifiedDownload FindDownload(IUnifiedTaskManager manager, string appId)
         {
-            return manager.Downloads.FirstOrDefault(job => job.pluginId == AureliaId.ToString() &&
-                TransferAppId(job.gameID) == appId);
+            return manager.Downloads.Where(job => job.pluginId == AureliaId.ToString() &&
+                TransferAppId(job.gameID) == appId).OrderByDescending(ActiveTask).FirstOrDefault();
+        }
+        private static bool ActiveTask(UnifiedDownload job)
+        {
+            return job.status == UnifiedDownloadStatus.Running || job.status == UnifiedDownloadStatus.Queued ||
+                job.status == UnifiedDownloadStatus.Paused;
+        }
+
+        private static bool PendingVerification(UnifiedDownload job)
+        {
+            return job.gameID.StartsWith(VerifyPrefix, StringComparison.Ordinal) && ActiveTask(job);
         }
         private readonly Dictionary<UnifiedDownload, Installer> installers = new Dictionary<UnifiedDownload, Installer>();
 
@@ -63,6 +74,7 @@ namespace AureliaSteam
                 var existing = FindDownload(manager, game.GameId);
                 if (existing != null)
                 {
+                    if (PendingVerification(existing)) throw new InvalidOperationException(Loc.Text("TaskConflict"));
                     if (existing.status == UnifiedDownloadStatus.Running || existing.status == UnifiedDownloadStatus.Queued)
                     {
                         controller.Finish(null);
@@ -183,6 +195,50 @@ namespace AureliaSteam
             finally { scan.Dispose(); scan = null; checking = false; }
         }
 
+        private async void ManualVerify(Game game)
+        {
+            try
+            {
+                var manager = Manager;
+                if (manager == null) throw new InvalidOperationException(Loc.Text("ManageDownloads"));
+                if (!CanVerify(game)) throw new InvalidOperationException(Loc.Text("VerifyUnavailable"));
+                var existing = FindDownload(manager, game.GameId);
+                if (existing != null && ActiveTask(existing)) throw new InvalidOperationException(Loc.Text("TaskConflict"));
+                if (Executable() == null) return;
+                if (PlayniteApi.Dialogs.ShowMessage(Loc.Text("VerifyPrompt", game.Name), Title,
+                    System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning) != System.Windows.MessageBoxResult.Yes) return;
+                if (!CanVerify(game)) throw new InvalidOperationException(Loc.Text("VerifyUnavailable"));
+                existing = FindDownload(manager, game.GameId);
+                if (existing != null)
+                {
+                    if (ActiveTask(existing)) throw new InvalidOperationException(Loc.Text("TaskConflict"));
+                    manager.RemoveTask(existing);
+                }
+                var job = new UnifiedDownload {
+                    gameID = VerifyPrefix + game.GameId, name = game.Name, pluginId = Id.ToString(),
+                    sourceName = DownloadSource, fullInstallPath = game.InstallDirectory,
+                    activity = Loc.Text("VerifyQueued"), status = UnifiedDownloadStatus.Queued
+                };
+                await manager.AddTasks(new List<UnifiedDownload> { job }, true);
+            }
+            catch (Exception ex) { PlayniteApi.Dialogs.ShowErrorMessage(ex.GetBaseException().Message, Title); }
+        }
+
+        private static bool CanVerify(Game game)
+        {
+            return Handles(game) && game.IsInstalled && !game.IsRunning && !game.IsLaunching &&
+                !game.IsInstalling && !game.IsUninstalling;
+        }
+
+        private static void ConfirmVerification(string result, string appId)
+        {
+            JObject response;
+            try { response = JObject.Parse(result); }
+            catch (Newtonsoft.Json.JsonException) { throw new InvalidDataException(Loc.Text("VerifyFailed")); }
+            if ((string)response["app_id"] != appId || (string)response["status"] != "verified")
+                throw new InvalidDataException(Loc.Text("VerifyFailed"));
+        }
+
         private async void ManualUpdate(Game game)
         {
             try
@@ -203,6 +259,11 @@ namespace AureliaSteam
                 var existing = FindDownload(manager, game.GameId);
                 if (existing != null)
                 {
+                    if (PendingVerification(existing))
+                    {
+                        if (automatic) continue;
+                        throw new InvalidOperationException(Loc.Text("TaskConflict"));
+                    }
                     if (existing.status == UnifiedDownloadStatus.Running || existing.status == UnifiedDownloadStatus.Queued ||
                         (automatic && existing.status != UnifiedDownloadStatus.Completed)) continue;
                     manager.RemoveTask(existing);
@@ -248,11 +309,11 @@ namespace AureliaSteam
                 return true;
             }
 
-            public string Description()
+            public string Description(bool verify = false)
             {
                 if (phase == "verifying") return Loc.Text("Verifying");
                 if (phase == "moving") return Loc.Text("Moving");
-                if (phase != "downloading") return Loc.Text("Preparing");
+                if (phase != "downloading") return Loc.Text(verify ? "Verifying" : "Preparing");
                 double received = Received / 1048576;
                 if (DownloadSize.HasValue) return Loc.Text("Download", received, DownloadSize.Value / 1048576);
                 return WorkBytes > 0 ? Loc.Text("Approximate", received, WorkBytes / 1048576) :
@@ -260,12 +321,12 @@ namespace AureliaSteam
             }
         }
 
-        private static void RunTransfer(string exe, string arguments, string appId, CancellationToken token, Action<TransferProgress> report)
+        private static string RunTransfer(string exe, string arguments, string appId, CancellationToken token, Action<TransferProgress> report)
         {
             var elapsed = Stopwatch.StartNew();
             var state = new TransferProgress();
             bool waitingForProgress = true, waitingForData = true;
-            RunJson(exe, "--json " + arguments, appId, token, line => {
+            return RunJson(exe, "--json " + arguments, appId, token, line => {
                 if (!state.Read(line)) return;
                 if (waitingForProgress || (waitingForData && state.Received > 0))
                 {
@@ -306,12 +367,14 @@ namespace AureliaSteam
                     NormalizeDownload(job);
                     bool install = job.gameID.StartsWith(InstallPrefix, StringComparison.Ordinal);
                     bool change = job.gameID.StartsWith(LanguagePrefix, StringComparison.Ordinal);
+                    bool verify = job.gameID.StartsWith(VerifyPrefix, StringComparison.Ordinal);
                     string appId = TransferAppId(job.gameID);
                     if (appId == null) throw new IOException(Loc.Text("GameUnavailable"));
                     if (!install && PauseIfSteamRunning(job, plugin.PlayniteApi.Notifications)) return;
-                    job.activity = Loc.Text("Preparing");
+                    job.activity = Loc.Text(verify ? "Verifying" : "Preparing");
                     job.downloadSizeBytes = job.downloadedBytes = job.progress = 0;
                     var game = plugin.PlayniteApi.Database.Games.FirstOrDefault(g => Handles(g) && g.GameId == appId);
+                    if (verify && !CanVerify(game)) throw new IOException(Loc.Text("VerifyUnavailable"));
                     if (game == null || game.IsRunning || game.IsUninstalling || (!install && !game.IsInstalled) ||
                         (change && (game.IsInstalling || game.IsLaunching)))
                         throw new IOException(Loc.Text("GameUnavailable"));
@@ -324,6 +387,9 @@ namespace AureliaSteam
                         string directory = await Task.Run(() => {
                             var libraries = SteamFolders.Libraries();
                             string target = null;
+                            if (verify && !string.Equals(SingleInstallDirectory(libraries, appId),
+                                job.fullInstallPath, StringComparison.OrdinalIgnoreCase))
+                                throw new IOException(Loc.Text("InstallChanged"));
                             if (install)
                             {
                                 // Steam may have finished the download in a different library while this task was paused.
@@ -333,10 +399,10 @@ namespace AureliaSteam
                                 if (target == null) throw new IOException(Loc.Text("Reconnect"));
                             }
                             string command = TransferCommand(job.gameID, target);
-                            RunTransfer(exe, command, game.GameId, linked.Token, state => {
+                            string result = RunTransfer(exe, command, game.GameId, linked.Token, state => {
                                 dispatcher.Invoke(() => {
                                     if (job.status != UnifiedDownloadStatus.Running) return;
-                                    job.activity = state.Description();
+                                    job.activity = state.Description(verify);
                                     job.downloadedBytes = state.Received;
                                     job.downloadSizeBytes = state.DisplaySize;
                                     job.progress = state.Percent;
@@ -346,6 +412,7 @@ namespace AureliaSteam
                                 });
                             });
                             linked.Token.ThrowIfCancellationRequested();
+                            if (verify) ConfirmVerification(result, appId);
                             var check = install ? new[] { job.fullInstallPath }.AsEnumerable() : libraries;
                             string confirmed = check.Select(lib => SteamFolders.InstalledDirectory(lib, game.GameId)).FirstOrDefault(dir => dir != null);
                             if (confirmed == null) throw new IOException(Loc.Text("SteamNotConfirmed"));
@@ -361,7 +428,7 @@ namespace AureliaSteam
                         }
                     }
                     job.progress = 100;
-                    job.activity = Loc.Text(install ? "Installed" : change ? "LanguageDone" : "Updated");
+                    job.activity = Loc.Text(install ? "Installed" : verify ? "Verified" : change ? "LanguageDone" : "Updated");
                     job.completedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     job.status = UnifiedDownloadStatus.Completed;
                     plugin.PlayniteApi.Notifications.Remove("AureliaSteam.SteamDownload." + job.gameID);

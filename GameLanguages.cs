@@ -96,7 +96,7 @@ namespace AureliaSteam
             if (key == null) return null;
             var fields = key.Split('-');
             if (fields.Length < 2 || !ValidId(fields[1])) return null;
-            if (fields[0] == "install" && fields.Length == 2) return fields[1];
+            if (fields.Length == 2 && (fields[0] == "install" || fields[0] == "verify")) return fields[1];
             if (fields.Length == 3 && (fields[0] == "install" || fields[0] == "language") && ValidLanguage(fields[2]))
                 return fields[1];
             return null;
@@ -108,6 +108,7 @@ namespace AureliaSteam
             if (id == null) throw new InvalidDataException(Loc.Text("GameUnavailable"));
             var fields = key.Split('-');
             if (key.StartsWith(LanguagePrefix, StringComparison.Ordinal)) return "set-language " + id + " " + fields[2];
+            if (key.StartsWith(VerifyPrefix, StringComparison.Ordinal)) return "verify " + id;
             if (fields.Length == 1) return "update " + id;
             return "install " + id + " --platform windows --library \"" + (target.EndsWith("\\") ? target + "." : target)
                 + "\"" + (fields.Length == 3 ? " --language " + fields[2] : "");
@@ -128,8 +129,7 @@ namespace AureliaSteam
                 var existing = FindDownload(manager, game.GameId);
                 if (existing != null)
                 {
-                    if (existing.status == UnifiedDownloadStatus.Running || existing.status == UnifiedDownloadStatus.Queued ||
-                        existing.status == UnifiedDownloadStatus.Paused)
+                    if (ActiveTask(existing))
                         throw new IOException(Loc.Text("LanguageBusy"));
                     manager.RemoveTask(existing);
                 }

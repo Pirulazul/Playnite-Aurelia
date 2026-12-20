@@ -31,6 +31,12 @@ Los daemons que arranca el complemento reciben un tiempo de inactividad de un mi
 
 ## Uso
 
+### Verificación y reparación
+
+Cierra el juego y Steam. Haz clic derecho sobre un juego instalado de esta integración y elige **Verificar y reparar con Aurelia (Steam)**. Antes de confirmar, **guarda una copia de tus mods**. El comando `verify` comprueba la versión instalada y puede descargar archivos y sobrescribir cambios locales.
+
+Sigue la tarea en Unified Download Manager. Si Steam está abierto, selecciona **Steam → Salir** y reanuda la tarea. Al reanudar, Aurelia vuelve a comprobar los archivos. Si hay otra tarea activa o pausada para el mismo juego, termínala o cancélala primero. Si hay varias copias, revisa las bibliotecas de Steam antes de volver a intentarlo.
+
 ### Idioma de la interfaz
 
 La interfaz sigue el idioma de Playnite. Incluye inglés, español, francés, alemán, italiano y portugués de Brasil. Para otros idiomas se utiliza el inglés. Esta opción no cambia el idioma de los juegos ni traduce los mensajes externos de Aurelia, Steam o Windows.

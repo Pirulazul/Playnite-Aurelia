@@ -46,7 +46,7 @@
     <sys:String x:Key="LOCAureliaSteamNotInstalled">O jogo precisa estar instalado e fechado para ser desinstalado.</sys:String>
     <sys:String x:Key="LOCAureliaSteamDownloadActive">Cancele ou conclua o download do jogo no Unified Download Manager antes de desinstalá-lo.</sys:String>
     <sys:String x:Key="LOCAureliaSteamExitSteam">Selecione Steam → Sair e tente desinstalar novamente.</sys:String>
-    <sys:String x:Key="LOCAureliaSteamMultipleCopies">Há várias cópias do jogo. Confira as bibliotecas do Steam antes de desinstalar.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamMultipleCopies">Há várias cópias do jogo. Confira as bibliotecas do Steam.</sys:String>
     <sys:String x:Key="LOCAureliaSteamMissingInstall">Instalação não encontrada. Confira a unidade e atualize a biblioteca.</sys:String>
     <sys:String x:Key="LOCAureliaSteamInstallChanged">A instalação mudou. Selecione o jogo novamente.</sys:String>
     <sys:String x:Key="LOCAureliaSteamUnconfirmed">Não foi possível confirmar a desinstalação. Atualize a biblioteca para verificar o estado do jogo.</sys:String>
@@ -88,8 +88,8 @@
     <sys:String x:Key="LOCAureliaSteamDownload">Baixando · {0:N1} de {1:N1} MiB</sys:String>
     <sys:String x:Key="LOCAureliaSteamApproximate">Baixando · {0:N1} de cerca de {1:N1} MiB</sys:String>
     <sys:String x:Key="LOCAureliaSteamUnknownTotal">Baixando · {0:N1} MiB recebidos · total desconhecido</sys:String>
-    <sys:String x:Key="LOCAureliaSteamSteamOpen">O Steam está aberto. Feche o Steam e retome a atualização.</sys:String>
-    <sys:String x:Key="LOCAureliaSteamSteamPaused">{0} pausou as atualizações porque o Steam está aberto. Selecione Steam → Sair e retome as tarefas no Unified Download Manager.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSteamOpen">O Steam está aberto. Feche o Steam e retome a tarefa.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSteamPaused">{0} pausou a tarefa porque o Steam está aberto. Selecione Steam → Sair e retome a tarefa no Unified Download Manager.</sys:String>
     <sys:String x:Key="LOCAureliaSteamGameUnavailable">Jogo indisponível para este download.</sys:String>
     <sys:String x:Key="LOCAureliaSteamReconnect">Reconecte a biblioteca de destino e retome a instalação.</sys:String>
     <sys:String x:Key="LOCAureliaSteamSteamNotConfirmed">O Steam não confirmou a instalação após o download.</sys:String>
@@ -147,4 +147,11 @@
     <sys:String x:Key="LOCAureliaSteamCurrentLanguage">Idioma atual: {0}. Feche o Steam antes de aplicar a alteração.</sys:String>
     <sys:String x:Key="LOCAureliaSteamLanguageUnavailable">Não foi possível consultar os idiomas do jogo.</sys:String>
     <sys:String x:Key="LOCAureliaSteamInstallDefault">Instalar com idioma padrão</sys:String>
+    <sys:String x:Key="LOCAureliaSteamVerifyWith">Verificar e reparar com {0}</sys:String>
+    <sys:String x:Key="LOCAureliaSteamVerifyPrompt">Verificar e reparar os arquivos de “{0}”? O Aurelia pode baixar arquivos e substituir alterações locais, inclusive mods. Mantenha o jogo e o Steam fechados até o fim.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamVerifyUnavailable">O jogo precisa estar instalado e fechado para a verificação.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamTaskConflict">Já existe uma tarefa ativa ou pausada para este jogo. Conclua ou cancele a tarefa no Unified Download Manager.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamVerifyQueued">Verificação e reparo na fila</sys:String>
+    <sys:String x:Key="LOCAureliaSteamVerifyFailed">O Aurelia não confirmou a verificação do jogo.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamVerified">Verificação concluída</sys:String>
 </ResourceDictionary>

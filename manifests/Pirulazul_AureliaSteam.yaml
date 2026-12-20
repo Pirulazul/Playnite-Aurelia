@@ -1,0 +1,21 @@
+AddonId: AureliaSteam_830c8e97-99ec-4cb0-8710-10b61b39b433
+Type: GameLibrary
+Name: Aurelia (Steam)
+Author: Pirulazul
+ShortDescription: Manage Steam games with Aurelia and track downloads in Unified Download Manager.
+InstallerManifestUrl: https://raw.githubusercontent.com/Pirulazul/Playnite-Aurelia/main/manifests/installer.yaml
+SourceUrl: https://github.com/Pirulazul/Playnite-Aurelia
+IconUrl: https://raw.githubusercontent.com/Pirulazul/Playnite-Aurelia/main/icon.png
+Description: |
+  Import Steam games, choose a library and language, install updates, verify and repair files, or uninstall games from Playnite. Launch games through Steam or Aurelia.
+
+  Requires Windows, a Steam library, the separately installed Aurelia CLI and Unified Download Manager. Sign in through Aurelia. Back up mods before verifying files.
+
+  When switching from the official Steam integration, disable its import before migrating entries to avoid duplicates. This independent plugin is not affiliated with Valve.
+Tags: [Steam, Aurelia, Downloads]
+Links:
+  Setup: https://github.com/Pirulazul/Playnite-Aurelia#instalación
+  Issues: https://github.com/Pirulazul/Playnite-Aurelia/issues
+  Aurelia: https://github.com/Drackrath/Aurelia
+  Unified Download Manager: https://github.com/hawkeye116477/playnite-unifiedDownloadManager-plugin/releases/tag/1.1.1
+  License: https://github.com/Pirulazul/Playnite-Aurelia/blob/main/LICENSE

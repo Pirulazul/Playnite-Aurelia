@@ -42,16 +42,26 @@ foreach ($case in @(
     Assert ($actual -eq $expected) "Language choice $case"
 }
 $parseTransfer = $type.GetMethod('TransferAppId',$static)
-foreach ($key in '550','install-550','install-550-spanish','language-550-german') {
+foreach ($key in '550','install-550','install-550-spanish','language-550-german','verify-550') {
     Assert ($parseTransfer.Invoke($null,@($key)) -eq '550') "UDM task $key"
 }
-foreach ($key in 'language-550','language-550-','install-550-spanish --other','language-0-french','install-550-en-es') {
+foreach ($key in 'language-550','language-550-','install-550-spanish --other','language-0-french','install-550-en-es','verify-0','verify-550-spanish','verify-550 --force') {
     Assert ($null -eq $parseTransfer.Invoke($null,@($key))) "Unsafe UDM task $key"
 }
 $command = $type.GetMethod('TransferCommand',$static)
 Assert ($command.Invoke($null,@('install-550-spanish','C:Steam Games')) -eq 'install 550 --platform windows --library "C:Steam Games" --language spanish') 'Install language after resume'
 Assert ($command.Invoke($null,@('language-550-spanish',$null)) -eq 'set-language 550 spanish') 'Change installed language'
 Assert ($command.Invoke($null,@('550',$null)) -eq 'update 550') 'Normal update'
+Assert ($command.Invoke($null,@('verify-550',$null)) -eq 'verify 550') 'Verify after resume'
+$confirm = $type.GetMethod('ConfirmVerification',$static)
+$confirm.Invoke($null,@('{"app_id":550,"status":"verified"}','550'))
+$pending = $type.GetMethod('PendingVerification',$static)
+$job = [Activator]::CreateInstance($pending.GetParameters()[0].ParameterType)
+$job.gameID = 'verify-550'
+foreach ($status in 'Running','Queued','Paused','Completed','Canceled','Error') {
+    $job.status = $status
+    Assert ($pending.Invoke($null,@($job)) -eq ($status -in 'Running','Queued','Paused')) "Verification conflict $status"
+}
 $parameters = $merge.GetParameters()
 $games = [Activator]::CreateInstance($parameters[0].ParameterType)
 $steam = [Activator]::CreateInstance($parameters[2].ParameterType)
