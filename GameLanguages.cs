@@ -39,21 +39,37 @@ namespace AureliaSteam
             catch (CultureNotFoundException) { return code; }
         }
 
-        internal static string PreferredLanguage(string locale, string[] choices, string fallback)
+        // Depot config is available before the full estimate. The install preview
+        // is authoritative because depots may include DLC-only languages.
+        private static string[] DepotLanguages(string json, string id)
         {
-            var parts = locale.ToLowerInvariant().Replace('_','-').Split('-');
-            string lang = parts[0], region = parts.Last();
-            string preferred;
-            if (lang == "es")
-                preferred = " mx ar cl co pe ve ec gt cu bo do hn py sv ni cr pa uy pr 419 ".Contains(" " + region + " ") ? "latam" : "spanish";
-            else if (lang == "pt") preferred = region == "br" ? "brazilian" : "portuguese";
-            else if (lang == "zh") preferred = parts.Contains("hant") || new[] {"tw","hk","mo"}.Contains(region) ? "tchinese" : "schinese";
-            else if (lang == "nn" || lang == "no") preferred = "norwegian";
-            else preferred = SteamLocales.FirstOrDefault(pair => pair.Value == lang).Key;
-            if (choices.Contains(preferred)) return preferred;
-            if (lang == "es" && choices.Contains("spanish")) return "spanish";
-            if (lang == "pt" && choices.Contains("portuguese")) return "portuguese";
-            return choices.Contains(fallback) ? fallback : choices.FirstOrDefault();
+            var data = JObject.Parse(json);
+            var depots = data["depots"] as JArray;
+            if ((string)data["app_id"] != id || depots == null || depots.Count == 0)
+                return new string[0];
+
+            // Aurelia offers English even when there is no separate English depot.
+            var codes = new SortedSet<string>(StringComparer.Ordinal) { "english" };
+            foreach (var depot in depots.OfType<JObject>())
+            {
+                var config = ((string)depot["config"] ?? "").ToLowerInvariant();
+                var parts = config.Split(new[] { "lang:" }, StringSplitOptions.None);
+                if (parts.Length != 2) continue;
+                if (parts[0].StartsWith("os:") &&
+                    !parts[0].Substring(3).Split(',').Any(os => os.Trim() == "windows")) continue;
+                var code = parts[1].Trim();
+                if (ValidLanguage(code)) codes.Add(code);
+            }
+            return codes.ToArray();
+        }
+
+        private static string[] LoadDepotLanguages(string exe, string id, CancellationToken token)
+        {
+            using (var limit = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                limit.CancelAfter(TimeSpan.FromSeconds(5));
+                return DepotLanguages(RunJson(exe, "--json depots " + id, null, limit.Token, null), id);
+            }
         }
 
         private sealed class InstallChoice

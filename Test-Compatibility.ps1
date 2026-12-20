@@ -26,21 +26,10 @@ foreach ($transfer in $false, $true) {
     }
 }
 $merge = $type.GetMethod('MergeCatalog', $static)
-$choose = $type.GetMethod('PreferredLanguage', $static)
-foreach ($case in @(
-    'es-ES|english,spanish|english|spanish',
-    'es-MX|english,spanish,latam|english|latam',
-    'es-AR|english,spanish|english|spanish',
-    'es-ES|english,french|french|french',
-    'pt-BR|portuguese,brazilian|portuguese|brazilian',
-    'zh-Hant-TW|schinese,tchinese|schinese|tchinese',
-    'de-DE|english,german|english|german',
-    'fr-FR|english|english|english'
-)) {
-    $locale,$available,$fallback,$expected = $case.Split('|')
-    $actual = $choose.Invoke($null,@($locale,$available.Split(','),$fallback))
-    Assert ($actual -eq $expected) "Language choice $case"
-}
+$depotLanguages = $type.GetMethod('DepotLanguages', $static)
+$report = '{"app_id":550,"depots":[{"config":"os: linux, lang: german"},{"config":"os: windows,linux, lang: spanish"},{"config":"lang: spanish"},{"config":"lang: french"},{"config":"lang: bad --flag"}]}'
+Assert (($depotLanguages.Invoke($null,@($report,'550')) -join ',') -eq 'english,french,spanish') 'Windows depot languages'
+Assert ($depotLanguages.Invoke($null,@($report,'620')).Length -eq 0) 'Wrong app ID'
 $parseTransfer = $type.GetMethod('TransferAppId',$static)
 foreach ($key in '550','install-550','install-550-spanish','language-550-german','verify-550') {
     Assert ($parseTransfer.Invoke($null,@($key)) -eq '550') "UDM task $key"
@@ -49,6 +38,7 @@ foreach ($key in 'language-550','language-550-','install-550-spanish --other','l
     Assert ($null -eq $parseTransfer.Invoke($null,@($key))) "Unsafe UDM task $key"
 }
 $command = $type.GetMethod('TransferCommand',$static)
+Assert ($command.Invoke($null,@('install-550','C:Steam Games')) -eq 'install 550 --platform windows --library "C:Steam Games"') 'Default omits language'
 Assert ($command.Invoke($null,@('install-550-spanish','C:Steam Games')) -eq 'install 550 --platform windows --library "C:Steam Games" --language spanish') 'Install language after resume'
 Assert ($command.Invoke($null,@('language-550-spanish',$null)) -eq 'set-language 550 spanish') 'Change installed language'
 Assert ($command.Invoke($null,@('550',$null)) -eq 'update 550') 'Normal update'

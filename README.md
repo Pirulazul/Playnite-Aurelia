@@ -4,7 +4,9 @@ Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en W
 
 ## Idioma de los juegos
 
-Al instalar, el complemento consulta los paquetes de Windows disponibles en Aurelia y preselecciona el idioma de Windows si está disponible. Si no hay coincidencia, se usa la propuesta de Aurelia. Con una biblioteca predeterminada también puedes elegir el idioma cuando hay varias opciones. El idioma elegido se conserva en las tareas de Unified Download Manager.
+Al instalar, **Por defecto** deja que Aurelia elija el idioma sin enviar `--language`. También puedes elegir un idioma concreto, incluso con una biblioteca predeterminada. El complemento consulta primero los idiomas de los depósitos de Windows y permite elegir mientras calcula el espacio necesario. La vista previa de Aurelia confirma qué idiomas se pueden instalar. Si falla la consulta inicial, los idiomas aparecen al recibir la vista previa. Unified Download Manager conserva la selección al reanudar la tarea.
+
+Se recomienda [Aurelia 0.7.0](https://github.com/Drackrath/Aurelia/releases/tag/v0.7.0) o posterior para que Aurelia tenga en cuenta el idioma de Steam en Windows.
 
 Para cambiar un juego instalado, cierra el juego y Steam, pulsa el botón derecho en su ficha y elige **Aurelia (Steam) · Cambiar idioma del juego…**. Selecciona el idioma y pulsa **Aplicar idioma**. Aurelia descarga los paquetes necesarios y conserva los archivos comunes. Los idiomas disponibles dependen del juego y no siempre incluyen doblaje. Algunos juegos se configuran desde sus propios ajustes.
 

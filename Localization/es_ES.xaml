@@ -143,7 +143,9 @@
     <sys:String x:Key="LOCAureliaSteamLanguageDone">Idioma cambiado</sys:String>
     <sys:String x:Key="LOCAureliaSteamLanguageBusy">Termina o cancela primero la transferencia en curso.</sys:String>
     <sys:String x:Key="LOCAureliaSteamNoLanguages">No hay paquetes de idioma alternativos. Consulta los ajustes del juego.</sys:String>
-    <sys:String x:Key="LOCAureliaSteamLanguageHelp">Si está disponible, se preselecciona el idioma de Windows. El doblaje depende del juego.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamChooseAnotherLanguage">El idioma elegido no está disponible para esta instalación. Selecciona otra opción.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDefaultLanguage">Por defecto</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageHelp">Por defecto, Aurelia elige el idioma. El doblaje depende del juego.</sys:String>
     <sys:String x:Key="LOCAureliaSteamCurrentLanguage">Idioma actual: {0}. Cierra Steam antes de aplicar el cambio.</sys:String>
     <sys:String x:Key="LOCAureliaSteamLanguageUnavailable">No se pudieron consultar los idiomas del juego.</sys:String>
     <sys:String x:Key="LOCAureliaSteamInstallDefault">Instalar con idioma predeterminado</sys:String>

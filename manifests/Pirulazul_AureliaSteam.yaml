@@ -7,7 +7,7 @@ InstallerManifestUrl: https://raw.githubusercontent.com/Pirulazul/Playnite-Aurel
 SourceUrl: https://github.com/Pirulazul/Playnite-Aurelia
 IconUrl: https://raw.githubusercontent.com/Pirulazul/Playnite-Aurelia/main/icon.png
 Description: |
-  Import Steam games, choose a library and language, install updates, verify and repair files, or uninstall games from Playnite. Launch games through Steam or Aurelia.
+  Import Steam games, choose a library, install updates, verify and repair files, or uninstall games from Playnite. Let Aurelia choose the installation language or pick a language yourself. Launch games through Steam or Aurelia.
 
   Requires Windows, a Steam library, the separately installed Aurelia CLI and Unified Download Manager. Sign in through Aurelia. Back up mods before verifying files.
 

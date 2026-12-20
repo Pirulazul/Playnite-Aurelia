@@ -5,17 +5,17 @@ Estos archivos siguen el formato de [PlayniteAddonDatabase](https://github.com/J
 ## Preparar la versión
 
 1. Comprueba que `extension.yaml`, `NOTICE.txt`, el primer paquete de `installer.yaml` y el nombre del archivo de notas corresponden a la misma versión. Ajusta `ReleaseDate` al día real de publicación. Conserva el mismo identificador en todos los manifiestos.
-2. Desde la raíz del proyecto, ejecuta `build.ps1`, `Test-Compatibility.ps1` y `Test-Localization.ps1` con Windows PowerShell. Para la 0.5.6 se ha usado el SDK 6.20.0. Si compilas contra otro SDK, revisa `RequiredApiVersion`.
-3. Prueba la actualización sobre la versión anterior en una instalación de prueba. Utiliza un juego sin mods para comprobar la reparación. Cierra Steam, guarda fuera del juego una copia de un archivo prescindible, retíralo de la instalación de prueba y comprueba que la reparación lo recupera. No uses partidas guardadas ni archivos de configuración.
-4. Publica el código en la rama `main` y crea la versión estable `v0.5.6` con las notas de [RELEASE-0.5.6.md](RELEASE-0.5.6.md). Adjunta `AureliaSteam-0.5.6.pext` y `Playnite-Aurelia-0.5.6-source.zip`. El instalador apunta al paquete de esa etiqueta y el actualizador del plugin espera ese nombre exacto.
+2. Desde la raíz del proyecto, ejecuta `build.ps1`, `Test-Compatibility.ps1` y `Test-Localization.ps1` con Windows PowerShell. Para la 0.5.7 se ha usado el SDK 6.20.0. Si compilas contra otro SDK, revisa `RequiredApiVersion`.
+3. Prueba la actualización sobre la versión anterior en una instalación de prueba. Comprueba que **Por defecto** omite `--language` y que al elegir otro idioma se mantiene la selección al llegar la estimación. Utiliza un juego sin mods para comprobar la reparación. Cierra Steam, guarda fuera del juego una copia de un archivo prescindible, retíralo de la instalación de prueba y comprueba que la reparación lo recupera. No uses partidas guardadas ni archivos de configuración.
+4. Publica el código en la rama `main` y crea la versión estable `v0.5.7` con las notas de [RELEASE-0.5.7.md](RELEASE-0.5.7.md). Adjunta `AureliaSteam-0.5.7.pext` y `Playnite-Aurelia-0.5.7-source.zip`. El instalador apunta al paquete de esa etiqueta y el actualizador del plugin espera ese nombre exacto.
 5. Cuando las URL estén públicas, ejecuta las comprobaciones siguientes desde la raíz del repositorio. Revisa que Toolbox confirme ambos manifiestos y comprueba que el paquete remoto coincide con el local.
 
 ```powershell
 $toolbox = Join-Path $env:LOCALAPPDATA 'Playnite\Toolbox.exe'
 & $toolbox verify Installer 'https://raw.githubusercontent.com/Pirulazul/Playnite-Aurelia/main/manifests/installer.yaml'
 & $toolbox verify Addon (Resolve-Path '.\manifests\Pirulazul_AureliaSteam.yaml').Path
-$release = gh release view v0.5.6 --repo Pirulazul/Playnite-Aurelia --json assets | ConvertFrom-Json
-foreach ($file in 'AureliaSteam-0.5.6.pext','Playnite-Aurelia-0.5.6-source.zip') {
+$release = gh release view v0.5.7 --repo Pirulazul/Playnite-Aurelia --json assets | ConvertFrom-Json
+foreach ($file in 'AureliaSteam-0.5.7.pext','Playnite-Aurelia-0.5.7-source.zip') {
     $asset = $release.assets | Where-Object name -eq $file
     if ($asset.digest -ne "sha256:$((Get-FileHash (Join-Path dist $file)).Hash)") { throw $file }
 }

@@ -75,12 +75,19 @@ try {
         }
         $selector = [Windows.Controls.ComboBox]::new()
         $populate = $type.GetMethod('PopulateLanguages',$static)
-        $populate.Invoke($null,@($selector,[string[]]@('english','spanish','french'),'es-ES','english'))
-        if (!$selector.IsEnabled -or $selector.SelectedValue -ne 'spanish') { throw "$locale system language" }
-        $selector.SelectedIndex = 2
+        $codes = [string[]]@('english','spanish','french')
+        $populate.Invoke($null,@($selector,$codes,$false,$null))
+        if (!$selector.IsEnabled -or $selector.SelectedIndex -ne 0 -or $selector.SelectedValue -cne '' -or
+            $selector.Items[0].Value -cne $dict['LOCAureliaSteamDefaultLanguage']) { throw "$locale default language" }
+        $selector.SelectedIndex = 3
+        $populate.Invoke($null,@($selector,[string[]]@('english','french'),$false,$selector.SelectedValue))
         if ($selector.SelectedValue -ne 'french') { throw "$locale language override" }
-        $populate.Invoke($null,@($selector,[string[]]@('english'),'es-ES','english'))
-        if ($selector.IsEnabled -or $selector.SelectedValue -ne 'english') { throw "$locale single language" }
+        $populate.Invoke($null,@($selector,[string[]]@('english'),$false,'french'))
+        if ($selector.SelectedIndex -ne -1) { throw "$locale unavailable language" }
+        $populate.Invoke($null,@($selector,[string[]]@('english'),$false,$null))
+        if (!$selector.IsEnabled -or $selector.Items.Count -ne 2) { throw "$locale single language" }
+        $populate.Invoke($null,@($selector,$codes,$true,'spanish'))
+        if ($selector.Items.Count -ne 3 -or $selector.SelectedValue -ne 'spanish') { throw "$locale installed language" }
         $report = $type.GetMethod('DoctorReport',$static)
         $checks = [Newtonsoft.Json.Linq.JArray]::Parse('[{"category":"steam_login","name":"private","message":"private","hint":"private","result":"fail","latency_ms":34},{"category":"private","result":"skip"}]')
         $display = $report.Invoke($null,@('0.6.2',$checks,$false))

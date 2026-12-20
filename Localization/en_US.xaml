@@ -143,7 +143,9 @@
     <sys:String x:Key="LOCAureliaSteamLanguageDone">Language changed</sys:String>
     <sys:String x:Key="LOCAureliaSteamLanguageBusy">Finish or cancel the current transfer first.</sys:String>
     <sys:String x:Key="LOCAureliaSteamNoLanguages">No separate language packs are available. Check the in-game settings.</sys:String>
-    <sys:String x:Key="LOCAureliaSteamLanguageHelp">Windows language is preferred when available. Voice support varies by game.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamChooseAnotherLanguage">The selected language is unavailable for this installation. Choose another option.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDefaultLanguage">Default</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLanguageHelp">Aurelia chooses the language by default. Voice support varies by game.</sys:String>
     <sys:String x:Key="LOCAureliaSteamCurrentLanguage">Current language: {0}. Close Steam before applying the change.</sys:String>
     <sys:String x:Key="LOCAureliaSteamLanguageUnavailable">Could not retrieve game languages.</sys:String>
     <sys:String x:Key="LOCAureliaSteamInstallDefault">Install with default language</sys:String>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -86,16 +87,17 @@ namespace AureliaSteam
             return grid;
         }
 
-        private static void PopulateLanguages(ComboBox selector, string[] codes, string locale, string fallback)
+        private static void PopulateLanguages(ComboBox selector, string[] codes, bool change, string selected)
         {
             var items = new List<KeyValuePair<string,string>>();
+            if (!change) items.Add(new KeyValuePair<string,string>("", Loc.Text("DefaultLanguage")));
             foreach (var code in codes)
                 items.Add(new KeyValuePair<string,string>(code, LanguageLabel(code)));
             selector.DisplayMemberPath = "Value";
             selector.SelectedValuePath = "Key";
             selector.ItemsSource = items;
             selector.IsEnabled = items.Count > 1;
-            selector.SelectedValue = PreferredLanguage(locale, codes, fallback);
+            selector.SelectedValue = selected ?? (change ? null : "");
         }
 
         private InstallChoice ChooseDestination(List<InstallDestination> destinations, string exe, string appId,
@@ -126,6 +128,7 @@ namespace AureliaSteam
             DockPanel.SetDock(status, Dock.Bottom);
             panel.Children.Add(status);
             var languages = new ComboBox { IsEnabled = false };
+            if (!change) PopulateLanguages(languages, new string[0], false, null);
             var label = new Label { Target = languages, Content = Loc.Text("GameLanguage") };
             var languagePanel = new StackPanel();
             languagePanel.Children.Add(label);
@@ -162,10 +165,11 @@ namespace AureliaSteam
                 if (preview == null) return;
                 var item = destination();
                 var language = languages.SelectedValue as string;
-                bool selectable = preview.Languages.Length > 1;
+                bool selectable = preview.Languages.Length > (change ? 1 : 0);
                 install.IsEnabled = (change ? selectable && language != preview.Installed :
-                    item != null && !item.Insufficient) && (!selectable || language != null);
-                string info = !selectable ? Loc.Text("NoLanguages") :
+                    item != null && !item.Insufficient) && language != null;
+                string info = !change && selectable && language == null ? Loc.Text("ChooseAnotherLanguage") :
+                    !selectable ? Loc.Text("NoLanguages") :
                     change ? Loc.Text("CurrentLanguage", preview.Installed == null ? Loc.Text("Unavailable") : LanguageLabel(preview.Installed)) :
                     Loc.Text("LanguageHelp");
                 if (!change)
@@ -182,32 +186,57 @@ namespace AureliaSteam
                 window.Loaded += async (_, __) => {
                     timeout.CancelAfter(TimeSpan.FromSeconds(30));
                     var token = timeout.Token;
+                    string[] early = new string[0];
+                    if (!change)
+                    {
+                        try { early = await Task.Run(() => LoadDepotLanguages(exe, appId, token)); }
+                        catch (Exception) { /* Optional lookup. Fall back to the full preview. */ }
+                        if (!window.IsVisible || token.IsCancellationRequested) return;
+                        if (early.Length > 0) PopulateLanguages(languages, early, false, null);
+                    }
                     try { preview = await Task.Run(() => LoadPreview(exe, appId, token)); }
                     catch (Exception ex)
                     {
                         if (!window.IsVisible) return;
-                        status.Text = Loc.Text("LanguageUnavailable") + Environment.NewLine + ex.GetBaseException().Message;
-                        if (!change) {
-                            install.Content = Loc.Text("InstallDefault");
-                            install.IsEnabled = destination() != null;
-                            if (chooseLibrary) grid.SelectionChanged += (sender, args) => install.IsEnabled = destination() != null;
+                        if (!change && early.Length > 0)
+                        {
+                            // A failed size estimate must not discard a choice made while waiting.
+                            preview = new Preview { Languages = early };
                         }
-                        return;
+                        else
+                        {
+                            status.Text = Loc.Text("LanguageUnavailable") + Environment.NewLine + ex.GetBaseException().Message;
+                            if (!change) {
+                                install.Content = Loc.Text("InstallDefault");
+                                install.IsEnabled = destination() != null;
+                                if (chooseLibrary) grid.SelectionChanged += (sender, args) => install.IsEnabled = destination() != null;
+                            }
+                            return;
+                        }
                     }
                     if (!window.IsVisible) return;
                     if (!change)
                         foreach (var item in destinations) { item.RequiredBytes = preview.Size; item.Pending = false; }
                     if (chooseLibrary) grid.Items.Refresh();
-                    PopulateLanguages(languages, preview.Languages, ClientLocale.WindowsName(), preview.Default);
+                    if (change)
+                    {
+                        string current = preview.Languages.Contains(preview.Installed) ? preview.Installed : preview.Default;
+                        PopulateLanguages(languages, preview.Languages, true, current);
+                    }
+                    else if (!early.SequenceEqual(preview.Languages))
+                    {
+                        var selected = languages.SelectedValue as string;
+                        PopulateLanguages(languages, preview.Languages, false,
+                            preview.Languages.Length == 0 ? null : selected);
+                    }
                     refresh();
-                    if (!change && !chooseLibrary && preview.Languages.Length == 1 && install.IsEnabled) window.DialogResult = true;
                 };
                 try
                 {
                     if (window.ShowDialog() != true) return null;
                     return new InstallChoice {
                         Library = change ? null : destination().Library,
-                        Language = languages.IsEnabled ? (string)languages.SelectedValue : null
+                        Language = string.IsNullOrEmpty(languages.SelectedValue as string) ? null : (string)languages.SelectedValue
                     };
                 }
                 finally { timeout.Cancel(); }
