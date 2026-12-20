@@ -1,0 +1,53 @@
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="Build.Common.props" />
+  <PropertyGroup>
+    <ProjectGuid>{DA107E96-F40F-42D9-8CF6-7FB61E74C493}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>AureliaSteam</RootNamespace>
+    <AssemblyName>AureliaSteam</AssemblyName>
+    <PlayniteDirectory Condition="'$(PlayniteDirectory)' == ''">$(LOCALAPPDATA)\Playnite</PlayniteDirectory>
+    <ManagerDirectory Condition="'$(ManagerDirectory)' == ''">$(APPDATA)\Playnite\Extensions\UnifiedDownloadManager</ManagerDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="AureliaPlay.csproj">
+      <Project>{EE090589-8A51-4506-AED3-FFC474461AB6}</Project>
+      <Name>AureliaPlay</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <Reference Include="Playnite.SDK">
+      <HintPath>$(PlayniteDirectory)\Playnite.SDK.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(PlayniteDirectory)\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnifiedDownloadManagerApi">
+      <HintPath>$(ManagerDirectory)\UnifiedDownloadManagerApi.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="AureliaPlugin.cs" />
+    <Compile Include="Diagnostics.cs" />
+    <Compile Include="GameLanguages.cs" />
+    <Compile Include="InstallSelector.cs" />
+    <Compile Include="Library.cs" />
+    <Compile Include="Loc.cs" />
+    <Compile Include="PluginUpdate.cs" />
+    <Compile Include="Settings.cs" />
+    <Compile Include="SteamFolders.cs" />
+    <Compile Include="Updates.cs" />
+    <Compile Include="VersionCheck.cs" />
+    <Content Include="extension.yaml;icon.png;Localization\*.xaml;LICENSE;NOTICE.txt;UnifiedDownloadManager-LICENSE.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <None Include="README.md;build.ps1;Test-Compatibility.ps1;Test-Localization.ps1" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

@@ -1,0 +1,22 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AureliaSteam", "AureliaSteam.csproj", "{DA107E96-F40F-42D9-8CF6-7FB61E74C493}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AureliaPlay", "AureliaPlay.csproj", "{EE090589-8A51-4506-AED3-FFC474461AB6}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{DA107E96-F40F-42D9-8CF6-7FB61E74C493}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DA107E96-F40F-42D9-8CF6-7FB61E74C493}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DA107E96-F40F-42D9-8CF6-7FB61E74C493}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DA107E96-F40F-42D9-8CF6-7FB61E74C493}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EE090589-8A51-4506-AED3-FFC474461AB6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EE090589-8A51-4506-AED3-FFC474461AB6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EE090589-8A51-4506-AED3-FFC474461AB6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EE090589-8A51-4506-AED3-FFC474461AB6}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

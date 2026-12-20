@@ -1,0 +1,38 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">AnyCPU</Platform>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <CodePage>65001</CodePage>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <BaseIntermediateOutputPath>obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <DebugSymbols Condition="'$(Configuration)' == 'Debug'">true</DebugSymbols>
+    <DebugType Condition="'$(Configuration)' == 'Debug'">full</DebugType>
+    <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+    <ManifestPath>$(MSBuildThisFileDirectory)extension.yaml</ManifestPath>
+  </PropertyGroup>
+  <!-- Windows ships MSBuild 4 with the runtime, even without the developer pack. -->
+  <PropertyGroup Condition="'$(MSBuildToolsVersion)' == '4.0' and !Exists('$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\mscorlib.dll')">
+    <_TargetFrameworkDirectories>$(MSBuildToolsPath)\;$(MSBuildToolsPath)\WPF\</_TargetFrameworkDirectories>
+    <_FullFrameworkReferenceAssemblyPaths>$(_TargetFrameworkDirectories)</_FullFrameworkReferenceAssemblyPaths>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Compile Include="ClientLocale.cs" />
+  </ItemGroup>
+  <Target Name="GeneratePluginVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <ManifestText>$([System.IO.File]::ReadAllText('$(ManifestPath)'))</ManifestText>
+      <PluginVersion>$([System.Text.RegularExpressions.Regex]::Match('$(ManifestText)', '(?m)(?&lt;=^Version: )\d+\.\d+\.\d+(?=\r?$)').Value)</PluginVersion>
+    </PropertyGroup>
+    <Error Condition="'$(PluginVersion)' == ''" Text="Invalid Version in extension.yaml" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)AssemblyVersion.cs" Overwrite="true"
+                      Lines="[assembly: System.Reflection.AssemblyVersion(&quot;$(PluginVersion)&quot;)]" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)AssemblyVersion.cs" />
+    </ItemGroup>
+  </Target>
+</Project>

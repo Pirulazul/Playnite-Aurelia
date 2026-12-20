@@ -72,11 +72,23 @@ La comprobación del ejecutable de Aurelia es independiente. Su aviso abre el [r
 
 ## Compilación
 
-Usa Windows PowerShell con .NET Framework 4.8, Playnite 10 y Unified Download Manager 1.1.1 instalados. Ejecuta ` .\build.ps1` desde la raíz del repositorio. Para instalaciones portátiles, indica las carpetas mediante `-PlayniteDirectory` y `-ManagerDirectory`. El script toma las referencias de esas instalaciones y genera el paquete en `dist`.
+Abre [AureliaSteam.sln](AureliaSteam.sln) en Visual Studio con las herramientas de escritorio de .NET Framework 4.8. [AureliaSteam.csproj](AureliaSteam.csproj) genera el plugin y compila también [AureliaPlay.csproj](AureliaPlay.csproj), el auxiliar que permite aplicar las variables de entorno solo al proceso de Aurelia. Ambos toman la versión de `extension.yaml` mediante [Build.Common.props](Build.Common.props).
+
+Para obtener un único paquete instalable, ejecuta `.\build.ps1` desde la raíz del repositorio con Windows PowerShell y .NET Framework 4.8. El script usa MSBuild y las referencias de Playnite 10 y Unified Download Manager 1.1.1 instalados. El archivo `.pext` se genera en `dist`. Para instalaciones portátiles, indica las carpetas mediante `-PlayniteDirectory` y `-ManagerDirectory`.
 
 Después de compilar, ejecuta `powershell -NoProfile -STA -File .\Test-Localization.ps1` para comprobar los seis diccionarios de `Localization` incluidos en el paquete. El script también admite `-PlayniteDirectory`. Comprueba los parámetros de los mensajes y carga controles, menús, estados de descarga y notificaciones con el SDK de Playnite sin instalar el complemento.
 
 Ejecuta también `powershell -NoProfile -File .\Test-Compatibility.ps1` después de compilar para comprobar la importación de licencias, las fechas de actividad y la clasificación del error 91 sin acceder a Steam.
+
+## Build instructions
+
+Open [AureliaSteam.sln](AureliaSteam.sln) in Visual Studio with the .NET Framework 4.8 targeting pack. The plugin project builds the launch helper automatically. Both projects use the version in `extension.yaml`. The plugin references Playnite.SDK.dll and Newtonsoft.Json.dll from Playnite 10 and UnifiedDownloadManagerApi.dll from Unified Download Manager 1.1.1.
+
+To build and package both projects on Windows, run `.\build.ps1` in Windows PowerShell. It uses the MSBuild bundled with .NET Framework 4.8 and writes one installable `.pext` to `dist`. For portable installations, pass the two directories as shown below or set the corresponding MSBuild properties in your environment before opening Visual Studio.
+
+```powershell
+.\build.ps1 -PlayniteDirectory 'D:\Playnite' -ManagerDirectory 'D:\Playnite\Extensions\UnifiedDownloadManager'
+```
 
 ## Licencia
 

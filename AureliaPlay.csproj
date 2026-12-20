@@ -1,0 +1,13 @@
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="Build.Common.props" />
+  <PropertyGroup>
+    <ProjectGuid>{EE090589-8A51-4506-AED3-FFC474461AB6}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>AureliaPlay</RootNamespace>
+    <AssemblyName>AureliaPlay</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="AureliaPlay.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
