@@ -156,4 +156,19 @@
     <sys:String x:Key="LOCAureliaSteamVerifyQueued">Verifica e riparazione in coda</sys:String>
     <sys:String x:Key="LOCAureliaSteamVerifyFailed">Aurelia non ha confermato la verifica del gioco.</sys:String>
     <sys:String x:Key="LOCAureliaSteamVerified">Verifica completata</sys:String>
+    <sys:String x:Key="LOCAureliaSteamManageDlc">Gestisci DLC</sys:String>
+    <sys:String x:Key="LOCAureliaSteamAllDlc">Seleziona tutti i DLC</sys:String>
+    <sys:String x:Key="LOCAureliaSteamBaseOnly">Solo gioco base</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSizeSummary">Download stimato {0} · Spazio su disco {1}</sys:String>
+    <sys:String x:Key="LOCAureliaSteamPartialSize">Dimensioni di alcuni DLC sconosciute</sys:String>
+    <sys:String x:Key="LOCAureliaSteamNoDlc">Aurelia non ha confermato alcuna licenza DLC per questo gioco.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamFindDlc">_Cerca DLC</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDlcActive">Attivo</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDlcDisabled">Disattivato</sys:String>
+    <sys:String x:Key="LOCAureliaSteamAddDlc">Aggiungi</sys:String>
+    <sys:String x:Key="LOCAureliaSteamEnableDlc">Attiva</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDisableDlc">Rimuovi (disattiva)</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDlcHelp">Seleziona un DLC. Aggiungi avvia un’attività in Unified Download Manager. Rimuovi disattiva il DLC e conserva i file.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCloseSteamDlc">Chiudi Steam per attivare o disattivare un DLC.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDlcFailed">Aurelia non ha confermato la modifica del DLC. Controlla di nuovo lo stato.</sys:String>
 </ResourceDictionary>

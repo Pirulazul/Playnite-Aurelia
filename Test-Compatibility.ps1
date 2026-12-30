@@ -43,6 +43,40 @@ Assert ($command.Invoke($null,@('install-550-spanish','C:Steam Games')) -eq 'ins
 Assert ($command.Invoke($null,@('language-550-spanish',$null)) -eq 'set-language 550 spanish') 'Change installed language'
 Assert ($command.Invoke($null,@('550',$null)) -eq 'update 550') 'Normal update'
 Assert ($command.Invoke($null,@('verify-550',$null)) -eq 'verify 550') 'Verify after resume'
+foreach ($key in 'install-550+0','install-550+550','install-550+5,5','install-550+5 --force','install-550++5','verify-550+none','dlc-550-550','dlc-550-0','dlc-550-1+2','dlc-550-1 --force') {
+    Assert ($null -eq $parseTransfer.Invoke($null,@($key))) "Invalid DLC task $key"
+}
+$buildKey = $type.GetMethod('InstallKey',$static)
+$key = $buildKey.Invoke($null,@('550','spanish','15,16'))
+Assert ($parseTransfer.Invoke($null,@($key)) -eq '550') 'Selected DLC parent on resume'
+Assert ($command.Invoke($null,@($key,'C:Steam')) -eq 'install 550 --platform windows --library "C:Steam" --language spanish --dlcs 15,16') 'Resume with DLC and language'
+Assert ($command.Invoke($null,@('install-550+none','C:Steam')) -eq 'install 550 --platform windows --library "C:Steam" --skip-dlcs') 'Base only'
+Assert ($command.Invoke($null,@('dlc-550-17',$null)) -eq 'install 17 --platform windows') 'Add standalone DLC'
+Assert ($parseTransfer.Invoke($null,@('dlc-550-17')) -eq '550') 'DLC conflict checks use parent'
+$parsePreview = $type.GetMethod('ParsePreview',$static)
+$fixture = '{"app_id":550,"base":{"disk_size":1000,"download_size":500},"dlcs":[{"app_id":15,"owned":true,"selected":false,"disk_size":100,"download_size":40},{"app_id":16,"owned":true,"disk_size":200,"download_size":0},{"app_id":17,"owned":false,"selected":true,"disk_size":500,"download_size":300}]}'
+$preview = $parsePreview.Invoke($null,@($fixture,'550'))
+$instanceFlags = [Reflection.BindingFlags]'NonPublic,Instance'
+$pt = $preview.GetType()
+$selection = $pt.GetMethod('Selection',$instanceFlags)
+Assert ($selection.Invoke($preview,$null) -eq '15,16') 'All eligible DLC selected by default'
+Assert ($pt.GetField('Size',$instanceFlags).GetValue($preview) -eq 1300) 'Disk space with selected DLC'
+Assert ($pt.GetField('Download',$instanceFlags).GetValue($preview) -eq 640) 'Download with missing DLC size'
+foreach ($row in $pt.GetField('Content',$instanceFlags).GetValue($preview)) {
+    $row.GetType().GetField('Selected',$instanceFlags).SetValue($row,$false)
+}
+$pt.GetMethod('Recalculate',$instanceFlags).Invoke($preview,$null)
+Assert ($selection.Invoke($preview,$null) -eq 'none') 'Empty DLC selection'
+Assert ($pt.GetField('Size',$instanceFlags).GetValue($preview) -eq 1000) 'Base disk'
+Assert ($pt.GetField('Download',$instanceFlags).GetValue($preview) -eq 500) 'Base download'
+$unlicensed = $parsePreview.Invoke($null,@('{"app_id":550,"base":{"disk_size":100,"download_size":60},"dlcs":[{"app_id":16,"owned":false,"disk_size":300},{"app_id":17,"owned":null}]}','550'))
+Assert ($pt.GetField('Content',$instanceFlags).GetValue($unlicensed).Count -eq 0) 'No unlicensed or unknown DLC visible'
+Assert ($selection.Invoke($unlicensed,$null) -eq 'none') 'Skip DLC without a confirmed license'
+Assert ($pt.GetField('Size',$instanceFlags).GetValue($unlicensed) -eq 100) 'Only base disk size without licenses'
+Assert ($pt.GetField('Download',$instanceFlags).GetValue($unlicensed) -eq 60) 'Only base download without licenses'
+$legacy = $parsePreview.Invoke($null,@('{"app_id":550,"disk_size":1234}','550'))
+Assert ($null -eq $selection.Invoke($legacy,$null)) 'Legacy CLI omits DLC flags'
+Assert ($pt.GetField('Download',$instanceFlags).GetValue($legacy) -eq 1234) 'Legacy approximation'
 $confirm = $type.GetMethod('ConfirmVerification',$static)
 $confirm.Invoke($null,@('{"app_id":550,"status":"verified"}','550'))
 $pending = $type.GetMethod('PendingVerification',$static)

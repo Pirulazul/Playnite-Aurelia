@@ -169,6 +169,8 @@ namespace AureliaSteam
                     Action = _ => ManualUpdate(game) };
                 yield return new GameMenuItem { Description = Loc.Text("VerifyWith", Title),
                     Action = _ => ManualVerify(game) };
+                yield return new GameMenuItem { Description = Title + " · " + Loc.Text("ManageDlc"),
+                    Action = _ => ManageDlc(game) };
                 yield return new GameMenuItem { Description = Title + " · " + Loc.Text("ChangeLanguage"),
                     Action = _ => ChangeLanguage(game) };
             }

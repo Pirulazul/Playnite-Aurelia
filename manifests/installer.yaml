@@ -1,5 +1,14 @@
 AddonId: AureliaSteam_830c8e97-99ec-4cb0-8710-10b61b39b433
 Packages:
+  - Version: 0.5.8
+    RequiredApiVersion: 6.20.0
+    ReleaseDate: 2026-12-30
+    PackageUrl: https://github.com/Pirulazul/Playnite-Aurelia/releases/download/v0.5.8/AureliaSteam-0.5.8.pext
+    Changelog:
+      - Show only DLC with confirmed licenses and select all of them by default.
+      - Add, disable or reactivate DLC from the context menu of installed games.
+      - Recalculate download and disk space estimates when the DLC selection changes.
+      - Preserve the selection on resume and show estimated bytes until Aurelia reports the download size.
   - Version: 0.5.7
     RequiredApiVersion: 6.20.0
     ReleaseDate: 2026-12-20

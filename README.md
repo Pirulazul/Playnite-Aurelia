@@ -2,6 +2,14 @@
 
 Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en Windows. Usa [Aurelia](https://github.com/Drackrath/Aurelia) para las descargas y permite elegir Steam o Aurelia como lanzador global.
 
+## DLC y tamaño de descarga
+
+Al instalar un juego, todos los DLC disponibles aparecen marcados. Puedes desmarcarlos uno a uno o elegir **Solo juego base**. El selector y **Gestionar DLCs** solo muestran contenido cuya licencia confirma Aurelia. Si no hay ninguno, el selector oculta la sección de DLC. Aurelia comprueba las licencias al instalar.
+
+El selector muestra el espacio en disco y la descarga estimada por separado. Ambos se recalculan al cambiar la selección. Cuando falta el tamaño de descarga de un DLC, el complemento estima su tamaño a partir de la proporción entre descarga y espacio en disco del juego base. Si no está disponible, utiliza el tamaño en disco como aproximación. Unified Download Manager sustituye la estimación en cuanto Aurelia indica los bytes que necesita descargar. La estimación puede variar con el idioma y los archivos reutilizados.
+
+Para un juego instalado, pulsa el botón derecho y selecciona **Aurelia (Steam) · Gestionar DLCs**. Busca el contenido por nombre y selecciona **Añadir** para instalarlo mediante Unified Download Manager. **Quitar (desactivar)** conserva los archivos y permite volver a usar **Activar** sin descargarlos otra vez. Cierra el juego y Steam antes de aplicar cambios. Se gestiona un DLC por tarea. Los contenidos integrados en el juego sin paquete independiente pueden depender de sus propios ajustes.
+
 ## Idioma de los juegos
 
 Al instalar, **Por defecto** deja que Aurelia elija el idioma sin enviar `--language`. También puedes elegir un idioma concreto, incluso con una biblioteca predeterminada. El complemento consulta primero los idiomas de los depósitos de Windows y permite elegir mientras calcula el espacio necesario. La vista previa de Aurelia confirma qué idiomas se pueden instalar. Si falla la consulta inicial, los idiomas aparecen al recibir la vista previa. Unified Download Manager conserva la selección al reanudar la tarea.

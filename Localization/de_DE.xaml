@@ -156,4 +156,19 @@
     <sys:String x:Key="LOCAureliaSteamVerifyQueued">Überprüfung und Reparatur eingereiht</sys:String>
     <sys:String x:Key="LOCAureliaSteamVerifyFailed">Aurelia hat die Überprüfung des Spiels nicht bestätigt.</sys:String>
     <sys:String x:Key="LOCAureliaSteamVerified">Überprüfung abgeschlossen</sys:String>
+    <sys:String x:Key="LOCAureliaSteamManageDlc">DLCs verwalten</sys:String>
+    <sys:String x:Key="LOCAureliaSteamAllDlc">Alle DLCs auswählen</sys:String>
+    <sys:String x:Key="LOCAureliaSteamBaseOnly">Nur Hauptspiel</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSizeSummary">Geschätzter Download {0} · Speicherplatz {1}</sys:String>
+    <sys:String x:Key="LOCAureliaSteamPartialSize">Einige DLC-Größen fehlen</sys:String>
+    <sys:String x:Key="LOCAureliaSteamNoDlc">Aurelia hat für dieses Spiel keine DLC-Lizenzen bestätigt.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamFindDlc">DLCs _suchen</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDlcActive">Aktiv</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDlcDisabled">Deaktiviert</sys:String>
+    <sys:String x:Key="LOCAureliaSteamAddDlc">Hinzufügen</sys:String>
+    <sys:String x:Key="LOCAureliaSteamEnableDlc">Aktivieren</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDisableDlc">Entfernen (deaktivieren)</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDlcHelp">Wähle einen DLC. Hinzufügen startet einen Auftrag in Unified Download Manager. Entfernen deaktiviert den DLC und behält die Dateien.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCloseSteamDlc">Beende Steam, um DLCs zu aktivieren oder zu deaktivieren.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDlcFailed">Aurelia hat die DLC-Änderung nicht bestätigt. Prüfe den Status erneut.</sys:String>
 </ResourceDictionary>

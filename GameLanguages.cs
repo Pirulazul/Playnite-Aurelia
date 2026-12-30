@@ -74,14 +74,8 @@ namespace AureliaSteam
 
         private sealed class InstallChoice
         {
-            internal string Library, Language;
-        }
-
-        private sealed class Preview
-        {
-            internal ulong? Size;
-            internal string[] Languages = new string[0];
-            internal string Default, Installed;
+            internal string Library, Language, Selection;
+            internal ulong? Download;
         }
 
         private static bool ValidLanguage(string code)
@@ -92,17 +86,7 @@ namespace AureliaSteam
         private static Preview LoadPreview(string exe, string id, CancellationToken token)
         {
             string json = RunJson(exe, "--json install " + id + " --platform windows --dry-run", null, token, null);
-            var data = JObject.Parse(json);
-            if ((string)data["app_id"] != id) throw new InvalidDataException(Loc.Text("InvalidReport"));
-            var result = new Preview();
-            ulong bytes;
-            if (ulong.TryParse((string)data["disk_size"], out bytes) && bytes > 0) result.Size = bytes;
-            var languages = data["languages"] as JArray;
-            if (languages != null)
-                result.Languages = languages.Values<string>().Where(ValidLanguage).Distinct().ToArray();
-            result.Default = (string)data["default_language"];
-            result.Installed = (string)data["installed_language"];
-            return result;
+            return ParsePreview(json, id);
         }
 
         // UDM restores gameID after a restart. Old IDs remain valid.
@@ -110,8 +94,13 @@ namespace AureliaSteam
         {
             if (ValidId(key)) return key;
             if (key == null) return null;
-            var fields = key.Split('-');
+            var parts = key.Split('+');
+            var fields = parts[0].Split('-');
+            if (parts.Length > 1 && (parts.Length != 2 || fields.Length < 2 ||
+                fields[0] != "install" || !ValidSelection(parts[1], fields[1]))) return null;
             if (fields.Length < 2 || !ValidId(fields[1])) return null;
+            if (fields.Length == 3 && fields[0] == "dlc" && ValidId(fields[2]) && fields[1] != fields[2])
+                return fields[1];
             if (fields.Length == 2 && (fields[0] == "install" || fields[0] == "verify")) return fields[1];
             if (fields.Length == 3 && (fields[0] == "install" || fields[0] == "language") && ValidLanguage(fields[2]))
                 return fields[1];
@@ -122,12 +111,15 @@ namespace AureliaSteam
         {
             var id = TransferAppId(key);
             if (id == null) throw new InvalidDataException(Loc.Text("GameUnavailable"));
-            var fields = key.Split('-');
+            var parts = key.Split('+');
+            var fields = parts[0].Split('-');
+            if (fields[0] == "dlc") return "install " + fields[2] + " --platform windows";
             if (key.StartsWith(LanguagePrefix, StringComparison.Ordinal)) return "set-language " + id + " " + fields[2];
             if (key.StartsWith(VerifyPrefix, StringComparison.Ordinal)) return "verify " + id;
             if (fields.Length == 1) return "update " + id;
             return "install " + id + " --platform windows --library \"" + (target.EndsWith("\\") ? target + "." : target)
-                + "\"" + (fields.Length == 3 ? " --language " + fields[2] : "");
+                + "\"" + (fields.Length == 3 ? " --language " + fields[2] : "")
+                + (parts.Length == 1 ? "" : parts[1] == "none" ? " --skip-dlcs" : " --dlcs " + parts[1]);
         }
 
         private async void ChangeLanguage(Game game)

@@ -59,6 +59,16 @@ try {
         $items = @($plugin.GetGameMenuItems($context))
         if ($items.Description -notcontains ($dict['LOCAureliaSteamVerifyWith'] -f $plugin.Name) -or
             $items.Description -notcontains ($plugin.Name + ' · ' + $dict['LOCAureliaSteamChangeLanguage'])) { throw "$locale game menu" }
+        if ($items.Description -notcontains ($plugin.Name + ' · ' + $dict['LOCAureliaSteamManageDlc'])) { throw "$locale DLC menu" }
+        $preview = $type.GetMethod('ParsePreview',$static).Invoke($null,@('{"app_id":550,"base":{"disk_size":100,"download_size":50},"dlcs":[{"app_id":15,"owned":true},{"app_id":16,"owned":false},{"app_id":17,"owned":null},{"app_id":18}]}','550'))
+        $panel = [Windows.Controls.StackPanel]::new()
+        $type.GetMethod('PopulateContent',$static).Invoke($null,@($panel,$preview,[Action]{}))
+        $boxes = $panel.Children[1].Content.Children
+        if ($boxes.Count -ne 1 -or !$boxes[0].IsChecked) { throw "$locale default DLC" }
+        foreach ($index in 1,0) {
+            $panel.Children[0].Children[$index].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            if ($boxes[0].IsChecked -ne ($index -eq 0) -or $boxes.Count -ne 1) { throw "$locale bulk selection" }
+        }
         $canVerify = $type.GetMethod('CanVerify',$static)
         if (!$canVerify.Invoke($null,@($game))) { throw "$locale installed game" }
         foreach ($flag in 'IsRunning','IsInstalling','IsLaunching','IsUninstalling') {
@@ -106,9 +116,13 @@ try {
         $grid = $method.Invoke($null,(,$list))
         if ($grid.Columns[2].Header -cne $dict['LOCAureliaSteamRequired']) { throw "$locale header" }
         $progress = [Activator]::CreateInstance($type.GetNestedType('TransferProgress','NonPublic'),$true)
+        $progress.Estimate = 800
+        [void]$progress.Read('{"event":"progress","state":"preparing","total_bytes":5000,"fetch_bytes":0}')
+        if ($progress.DisplaySize -ne 800) { throw "$locale lost estimate" }
         if (!$progress.Read('{"event":"progress","state":"verifying","percent":42}') -or
             $progress.Description($true) -cne $dict['LOCAureliaSteamVerifying'] -or $progress.Percent -ne 42) { throw "$locale verifying" }
         if (!$progress.Read('{"event":"progress","state":"downloading","bytes_downloaded":1048576,"fetch_bytes":2097152}')) { throw 'progress' }
+        if ($progress.DisplaySize -ne 2097152) { throw "$locale fetch bytes" }
         if ($progress.Description() -cne [string]::Format($dict['LOCAureliaSteamDownload'],1,2)) { throw "$locale download" }
         $parse = $type.GetNestedType('ReleaseNumber','NonPublic').GetMethod('Parse',$static)
         $release = $type.GetNestedType('ReleaseComparison','NonPublic')

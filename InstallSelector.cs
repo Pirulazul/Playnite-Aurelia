@@ -49,7 +49,7 @@ namespace AureliaSteam
                 Label = (named && label.Length > 0 ? label.ToString() : Loc.Text("NoLabel")) + " (" + root.TrimEnd('\\') + ")";
             }
 
-            private static string FormatSize(ulong? bytes)
+            internal static string FormatSize(ulong? bytes)
             {
                 if (!bytes.HasValue) return Loc.Text("Unavailable");
                 string[] units = { "B", "KiB", "MiB", "GiB", "TiB", "PiB" };
@@ -105,13 +105,13 @@ namespace AureliaSteam
         {
             bool chooseLibrary = !change && defaultLibrary == null;
             var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowCloseButton = true });
-            window.Title = chooseLibrary ? Loc.Text("SelectSteam", gameName) : gameName + " · " + Loc.Text("GameLanguage");
+            window.Title = !change ? Loc.Text("SelectSteam", gameName) : gameName + " · " + Loc.Text("GameLanguage");
             window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             window.SizeToContent = SizeToContent.Manual;
-            window.Width = Math.Min(chooseLibrary ? 1020 : 560, SystemParameters.WorkArea.Width * 0.94);
+            window.Width = Math.Min(chooseLibrary ? 1020 : change ? 560 : 750, SystemParameters.WorkArea.Width * 0.94);
             window.Height = Math.Min(SystemParameters.WorkArea.Height * 0.94,
-                chooseLibrary ? Math.Min(620, 365 + 36 * destinations.Count) : 305);
+                chooseLibrary ? Math.Min(620, 415 + 36 * destinations.Count) : change ? 305 : 365);
             var panel = new DockPanel { Margin = new Thickness(16) };
             window.Content = panel;
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -135,6 +135,16 @@ namespace AureliaSteam
             languagePanel.Children.Add(languages);
             DockPanel.SetDock(languagePanel, Dock.Bottom);
             panel.Children.Add(languagePanel);
+            var estimate = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 4) };
+            estimate.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            var content = new StackPanel();
+            if (!change)
+            {
+                DockPanel.SetDock(estimate, Dock.Bottom);
+                panel.Children.Add(estimate);
+                DockPanel.SetDock(content, Dock.Bottom);
+                panel.Children.Add(content);
+            }
             DataGrid grid = null;
             if (chooseLibrary)
             {
@@ -216,8 +226,23 @@ namespace AureliaSteam
                     }
                     if (!window.IsVisible) return;
                     if (!change)
-                        foreach (var item in destinations) { item.RequiredBytes = preview.Size; item.Pending = false; }
-                    if (chooseLibrary) grid.Items.Refresh();
+                    {
+                        Action totals = () => {
+                            preview.Recalculate();
+                            foreach (var item in destinations) { item.RequiredBytes = preview.Size; item.Pending = false; }
+                            if (chooseLibrary) grid.Items.Refresh();
+                            bool partial = preview.Content.Any(d => d.Selected && !(d.Download > 0) && d.Disk > 0);
+                            estimate.Text = Loc.Text("SizeSummary", InstallDestination.FormatSize(preview.Download),
+                                InstallDestination.FormatSize(preview.Size)) + (partial ? " · " + Loc.Text("PartialSize") : "");
+                            refresh();
+                        };
+                        if (preview.Content.Count > 0)
+                        {
+                            window.Height = Math.Min(SystemParameters.WorkArea.Height * 0.94, window.Height + 210);
+                            PopulateContent(content, preview, totals);
+                        }
+                        totals();
+                    }
                     if (change)
                     {
                         string current = preview.Languages.Contains(preview.Installed) ? preview.Installed : preview.Default;
@@ -235,6 +260,8 @@ namespace AureliaSteam
                 {
                     if (window.ShowDialog() != true) return null;
                     return new InstallChoice {
+                        Download = preview == null ? null : preview.Download,
+                        Selection = preview == null ? null : preview.Selection(),
                         Library = change ? null : destination().Library,
                         Language = string.IsNullOrEmpty(languages.SelectedValue as string) ? null : (string)languages.SelectedValue
                     };

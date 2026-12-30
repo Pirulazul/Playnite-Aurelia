@@ -35,6 +35,7 @@
   <ItemGroup>
     <Compile Include="AureliaPlugin.cs" />
     <Compile Include="Diagnostics.cs" />
+    <Compile Include="DownloadContent.cs" />
     <Compile Include="GameLanguages.cs" />
     <Compile Include="InstallSelector.cs" />
     <Compile Include="Library.cs" />
