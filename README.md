@@ -4,7 +4,7 @@ Integración de biblioteca para gestionar juegos de Steam desde Playnite 10 en W
 
 ## DLC y tamaño de descarga
 
-Al instalar un juego, todos los DLC disponibles aparecen marcados. Puedes desmarcarlos uno a uno o elegir **Solo juego base**. El selector y **Gestionar DLCs** solo muestran contenido cuya licencia confirma Aurelia. Si no hay ninguno, el selector oculta la sección de DLC. Aurelia comprueba las licencias al instalar.
+Por defecto, al instalar un juego se marcan todos los DLC con licencia. Para empezar con el juego base, desactiva **Preseleccionar todos los DLC con licencia al instalar** en **Descargas**. Puedes desmarcarlos uno a uno o elegir **Solo juego base**. El selector y **Gestionar DLCs** solo muestran contenido cuya licencia confirma Aurelia. Si no hay ninguno, el selector oculta la sección de DLC. Aurelia comprueba las licencias al instalar.
 
 El selector muestra el espacio en disco y la descarga estimada por separado. Ambos se recalculan al cambiar la selección. Cuando falta el tamaño de descarga de un DLC, el complemento estima su tamaño a partir de la proporción entre descarga y espacio en disco del juego base. Si no está disponible, utiliza el tamaño en disco como aproximación. Unified Download Manager sustituye la estimación en cuanto Aurelia indica los bytes que necesita descargar. La estimación puede variar con el idioma y los archivos reutilizados.
 
@@ -20,7 +20,7 @@ Para cambiar un juego instalado, cierra el juego y Steam, pulsa el botón derech
 
 ## Diagnóstico y errores de descarga
 
-Con Aurelia 0.6.2 o posterior, pulsa **Diagnóstico de Aurelia** en los ajustes o en el menú del complemento. La comprobación se ejecuta bajo demanda y consulta la red. Puedes repetirla desde la ventana de resultados. Si falla la red, el informe sigue mostrando las comprobaciones disponibles.
+Con Aurelia 0.6.2 o posterior, pulsa **Diagnóstico de Aurelia** en la pestaña **Diagnóstico** o en el menú del complemento. La comprobación se ejecuta bajo demanda y consulta la red. Puedes repetirla desde la ventana de resultados. Si falla la red, el informe sigue mostrando las comprobaciones disponibles.
 
 **Copiar informe** conserva los nombres de comprobaciones conocidos, los resultados, los tiempos y detalles filtrados. La opción de texto completo incluye datos personales, rutas e identificadores de cuenta. Se desmarca después de copiar.
 
@@ -37,9 +37,11 @@ Los daemons que arranca el complemento reciben un tiempo de inactividad de un mi
 1. Instala el cliente de Steam y configura tus carpetas de biblioteca. Instala [Unified Download Manager](https://github.com/hawkeye116477/playnite-unifiedDownloadManager-plugin/releases/tag/1.1.1) en Playnite.
 2. Descarga el [ejecutable de Aurelia para Windows x64](https://github.com/Drackrath/Aurelia/releases/latest).
 3. Abre el [paquete .pext](https://github.com/Pirulazul/Playnite-Aurelia/releases/latest) con Playnite y reinicia cuando se solicite.
-4. En **Complementos → Configuración de extensiones → Bibliotecas → Aurelia (Steam)**, busca el ejecutable, pulsa **Iniciar sesión en Aurelia** y guarda la configuración.
+4. En **Complementos → Configuración de extensiones → Bibliotecas → Aurelia (Steam)**, elige el ejecutable en **Avanzado**, vuelve a **General**, pulsa **Iniciar sesión en Aurelia** y guarda la configuración.
 
 ## Uso
+
+En los ajustes del complemento, **General** reúne la cuenta, la importación, la migración y las actualizaciones. **Descargas** permite elegir la biblioteca y los DLC. **Lanzamiento** controla el cliente y el inicio silencioso de Steam. **Avanzado** permite elegir el ejecutable. En **Diagnóstico** puedes consultar las versiones de Playnite, del complemento y de Aurelia, comprobar actualizaciones, revisar las rutas y ejecutar las pruebas de conexión.
 
 ### Verificación y reparación
 
@@ -53,11 +55,15 @@ La interfaz sigue el idioma de Playnite. Incluye inglés, español, francés, al
 
 Para desinstalar un juego, cierra Steam, termina o cancela las descargas pendientes de ese título y elige **Desinstalar** en Playnite. Revisa la carpeta que muestra la confirmación. Aurelia elimina los archivos de instalación y la ficha queda disponible para reinstalar el juego.
 
-### Actualizaciones del plugin
+### Cuenta y actualizaciones
 
-En la configuración, junto a **Comprobar actualizaciones del plugin**, elige la **Acción por defecto**.
+En **General**, Aurelia muestra el nombre público seguido del nombre de cuenta entre paréntesis. **Cerrar sesión** desconecta la sesión compartida de Aurelia después de confirmar. El cambio es inmediato, incluso si cancelas la edición de los ajustes. El complemento no almacena los nombres de la cuenta.
 
-| Opción | Al iniciar Playnite | Al pulsar la notificación |
+Puedes elegir la frecuencia de comprobación de Aurelia, del complemento y de los juegos por separado. Por defecto se comprueban al iniciar Playnite. Las demás opciones esperan al primer inicio tras un día, una semana, uno, tres o seis meses desde la última consulta correcta. **Solo manualmente** desactiva la comprobación al inicio. Para comprobar Aurelia o el complemento, abre **Diagnóstico** y pulsa **Comprobar actualizaciones** junto a la versión correspondiente. Para los juegos, abre **Menú de Playnite → Extensiones → Aurelia (Steam) → Buscar actualizaciones de juegos**. La descarga automática de juegos se configura aparte. Las actualizaciones del ejecutable de Aurelia se descargan desde su repositorio.
+
+En **Acción del plugin**, elige cómo gestionar el aviso de una versión nueva.
+
+| Opción | Al iniciar Playnite según la frecuencia elegida | Al pulsar la notificación |
 | --- | --- | --- |
 | No detectar actualizaciones | Omite la comprobación del plugin | Si haces una búsqueda manual, abre [Releases](https://github.com/Pirulazul/Playnite-Aurelia/releases). |
 | Detectar (predeterminada) | Busca una versión estable más reciente | Abre la página de versiones para descargar el archivo `.pext`. |
@@ -75,9 +81,11 @@ La comprobación del ejecutable de Aurelia es independiente. Su aviso abre el [r
 
 - Con Steam como lanzador, el plugin usa `steam://rungameid/<AppID>` por defecto. Activa **Iniciar Steam en segundo plano al lanzar juegos (-silent)** para usar `steam.exe -silent -applaunch <AppID>`. Si no se encuentra el ejecutable, se usa la URI. Esta opción no oculta una ventana que ya esté abierta.
 - Si ya utilizas la biblioteca oficial de Steam, desactiva su importación antes de pulsar **Migrar las fichas de Steam a Aurelia (Steam)**. La migración cambia el proveedor de las fichas existentes y omite juegos activos y AppID duplicados. Después, actualiza la biblioteca de Playnite.
-- Elige una biblioteca predeterminada para instalar directamente o selecciona **Preguntar al instalar** para comparar destinos, incluso con una sola biblioteca. Puedes buscar por etiqueta o directorio. La tabla muestra la carpeta común de instalación, el espacio en disco estimado por Aurelia y el espacio disponible para tu usuario. Si la estimación supera el espacio libre, selecciona otro destino. Si falta algún dato, puedes continuar tras leer el aviso.
+- En **Descargas**, marca **Activar la instalación desatendida**, selecciona una biblioteca de Steam y guarda. La opción está desactivada de forma predeterminada. Puedes desactivarla sin perder la biblioteca elegida.
+- Al instalar un juego, la ventana muestra una cuenta atrás de cinco segundos. Un clic, una pulsación de tecla, un toque o el uso de la rueda dentro de la ventana desactiva la cuenta atrás solo para esa instalación. Puedes cambiar la biblioteca, el idioma y los DLC y pulsar **Instalar** cuando quieras.
+- Al terminar la cuenta atrás, el complemento añade el juego a Unified Download Manager en la biblioteca seleccionada. Si Aurelia todavía está calculando el espacio, espera al resultado. Si la biblioteca no está conectada, falta espacio o no se puede comprobar el tamaño, se requiere una selección o confirmación manual.
 - Las instalaciones y actualizaciones aparecen en Unified Download Manager. El tamaño de descarga puede diferir del espacio en disco y es aproximado hasta que Aurelia comunica el volumen de la transferencia.
-- La búsqueda de actualizaciones se ejecuta al iniciar Playnite y desde **Comprobar actualizaciones**. La descarga automática es opcional.
+- La búsqueda de actualizaciones se ejecuta según la frecuencia elegida y desde **Buscar actualizaciones de juegos**. La descarga automática es opcional.
 - Si Steam está abierto al iniciar o reanudar una actualización, Aurelia pausa la tarea y muestra un aviso en Playnite. Selecciona **Steam → Salir** y reanuda las tareas en Unified Download Manager.
 
 ## Compilación

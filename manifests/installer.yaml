@@ -1,5 +1,16 @@
 AddonId: AureliaSteam_830c8e97-99ec-4cb0-8710-10b61b39b433
 Packages:
+  - Version: 0.5.9
+    RequiredApiVersion: 6.20.0
+    ReleaseDate: 2026-12-31
+    PackageUrl: https://github.com/Pirulazul/Playnite-Aurelia/releases/download/v0.5.9/AureliaSteam-0.5.9.pext
+    Changelog:
+      - Organize settings into five tabs in all six languages and show Steam account names with sign-in and sign-out controls.
+      - Add optional unattended installation with a selectable Steam library, a five-second countdown and disk space checks.
+      - Allow changing whether all licensed DLC is preselected.
+      - Schedule Aurelia, plugin and game update checks independently at Playnite startup.
+      - Check client and plugin versions in Diagnostics and game updates in the Extensions menu.
+      - Show the plugin icon in the library update and third-party client menus.
   - Version: 0.5.8
     RequiredApiVersion: 6.20.0
     ReleaseDate: 2026-12-30

@@ -68,7 +68,7 @@ namespace AureliaSteam
         private static string DoctorReport(string version, JArray checks, bool share)
         {
             var text = new StringBuilder();
-            text.AppendLine(Title + " " + typeof(AureliaPlugin).Assembly.GetName().Version.ToString(3)
+            text.AppendLine(Loc.Text("PluginRow") + " " + typeof(AureliaPlugin).Assembly.GetName().Version.ToString(3)
                 + "   ·   Aurelia " + Version.Parse(version).ToString(3));
             // Unrecognised check names may be library paths.
             var categories = new[] { "steam_servers", "steam_login", "steam_web", "libraries",
@@ -100,7 +100,7 @@ namespace AureliaSteam
 
         private void ShowDoctor(string exe)
         {
-            if (!File.Exists(exe)) { PlayniteApi.Dialogs.ShowMessage(Loc.Text("MissingExe"), Title); return; }
+            if (!File.Exists(exe)) { PlayniteApi.Dialogs.ShowMessage(Loc.Text("MissingExe"), Loc.Text("PluginRow")); return; }
             var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowCloseButton = true });
             window.Title = Loc.Text("Doctor");
             window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();

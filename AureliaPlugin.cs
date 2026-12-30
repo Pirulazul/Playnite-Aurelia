@@ -18,14 +18,22 @@ namespace AureliaSteam
 {
     public class Options
     {
-        public Options() { CheckPluginUpdates = true; }
+        public Options() { CheckPluginUpdates = true; SelectLicensedDlc = true; }
+        public bool SelectLicensedDlc { get; set; }
         public bool CheckPluginUpdates { get; set; }
         public bool InstallPluginOnClick { get; set; }
         public bool SilentSteam { get; set; }
         public bool ImportLicensedGames { get; set; }
         public string Executable { get; set; }
+        public int ClientFrequency { get; set; }
+        public int PluginFrequency { get; set; }
+        public int GameFrequency { get; set; }
+        public DateTime LastClientCheckUtc { get; set; }
+        public DateTime LastPluginCheckUtc { get; set; }
+        public DateTime LastGameCheckUtc { get; set; }
         public bool AutomaticUpdates { get; set; }
         public bool LaunchWithAurelia { get; set; }
+        public bool UnattendedInstall { get; set; }
         public string DefaultLibrary { get; set; }
     }
 
@@ -178,7 +186,7 @@ namespace AureliaSteam
 
         public override IEnumerable<MainMenuItem> GetMainMenuItems(GetMainMenuItemsArgs args)
         {
-            yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("CheckUpdates"),
+            yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("CheckUpdates"), Icon = "UpdateDbIcon",
                 Action = _ => CheckUpdates(true) };
             yield return new MainMenuItem { MenuSection = "@" + Title, Description = Loc.Text("Doctor"),
                 Action = _ => ShowDoctor(Executable(false)) };
@@ -189,19 +197,19 @@ namespace AureliaSteam
                     try {
                         var exe = Executable();
                         if (exe != null)
-                            StartLogin(exe);
+                            StartLogin(exe).Dispose();
                     }
                     catch (Exception ex) { PlayniteApi.Dialogs.ShowErrorMessage(ex.Message, Title); }
                 } };
         }
 
-        private static void StartLogin(string executable)
+        private static Process StartLogin(string executable)
         {
             if (!File.Exists(executable))
                 throw new FileNotFoundException(Loc.Text("ChooseExe"));
             var info = new ProcessStartInfo(executable, "login") { UseShellExecute = false };
             ConfigureDaemon(info, false);
-            using (Process.Start(info)) { }
+            return Process.Start(info);
         }
 
         private static void ConfigureDaemon(ProcessStartInfo info, bool transfer)

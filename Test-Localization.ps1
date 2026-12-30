@@ -19,6 +19,15 @@ function Get-Placeholders([string]$text) {
     return ([regex]::Matches($text,'\{\d+[^}]*\}').Value | Sort-Object) -join ','
 }
 try {
+    $client = [Activator]::CreateInstance($type.GetNestedType('SteamClient','NonPublic'),$instance,$null,@([Func[bool]]{ $false }),$null)
+    $type.GetField('steamClient',$instance).SetValue($plugin,$client)
+    $expectedIcon = Join-Path $PSScriptRoot 'dist\extension\icon.png'
+    if ($plugin.LibraryIcon -ne $expectedIcon -or $plugin.Client.Icon -ne $expectedIcon) { throw 'Library or client menu icon' }
+    $iconFile = $package.GetEntry('icon.png')
+    if (!$iconFile -or $iconFile.Length -ne (Get-Item $expectedIcon).Length) { throw 'Missing menu icon in package' }
+    $image = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]::new($plugin.LibraryIcon))
+    if ($image.PixelWidth -lt 16 -or $image.PixelHeight -lt 16) { throw 'Invalid menu icon' }
+    Write-Output "Library and client menu icons OK ($($image.PixelWidth)x$($image.PixelHeight))"
     foreach ($locale in 'en_US','es_ES','fr_FR','de_DE','it_IT','pt_BR') {
         $entry = $package.GetEntry("Localization/$locale.xaml")
         $stream = $entry.Open()
@@ -38,16 +47,80 @@ try {
         $editor.BeginEdit()
         if ($editor.ImportLicensedGames) { throw 'licence import default' }
         $view = $plugin.GetSettingsView($false)
-        $controls = $view.Content.Content.Children
-        $folders = @($controls | Where-Object { $_ -is [Windows.Controls.ComboBox] })[1]
-        if ($folders.SelectedIndex -ne 0 -or $folders.SelectedItem.Label -cne $dict['LOCAureliaSteamAsk']) { throw "$locale library" }
+        $tabs = $view.Content
+        $pages = 'General','Downloads','Launch','Advanced','Diagnostics'
+        if ($tabs.Items.Count -ne 5 -or $tabs.SelectedIndex -ne 0) { throw "$locale tabs" }
+        for ($i=0; $i -lt $pages.Count; $i++) {
+            $tabs.SelectedIndex = $i
+            if ($tabs.SelectedItem.Header -cne $dict['LOCAureliaSteamSettings' + $pages[$i]]) { throw "$locale tab $i" }
+            $view.Measure([Windows.Size]::new(740,480))
+            $view.Arrange([Windows.Rect]::new(0,0,740,480))
+            $view.UpdateLayout()
+        }
+        $controls = $tabs.Items[0].Content.Content.Children
+        $downloads = $tabs.Items[1].Content.Content.Children
+        $folders = $downloads | Where-Object { $_ -is [Windows.Controls.DataGrid] }
+        $unattended = @($downloads | Where-Object { $_ -is [Windows.Controls.CheckBox] })[1]
+        if ($unattended.IsChecked -or $folders.IsEnabled -or $folders.Columns.Count -ne 3) { throw "$locale manual default" }
+        if ($folders.Columns[2].Header -cne $dict['LOCAureliaSteamAvailable']) { throw "$locale free space" }
+        $unattended.IsChecked = $true
+        if (!$folders.IsEnabled -or !$editor.UnattendedInstall) { throw "$locale unattended binding" }
+        if ($folders.Items.Count) {
+            $folders.SelectedIndex = 0
+            if (!$editor.Library) { throw "$locale library selection" }
+        }
+        $unattended.IsChecked = $false
+        if ($folders.IsEnabled -or $editor.UnattendedInstall) { throw "$locale disable unattended" }
+        $dlcCheck = @($downloads | Where-Object { $_ -is [Windows.Controls.CheckBox] })[0]
+        if (!$dlcCheck.IsChecked) { throw "$locale default DLC preference" }
+        $dlcCheck.IsChecked = $false
+        if ($editor.SelectLicensedDlc) { throw "$locale DLC binding" }
+        $launch = $tabs.Items[2].Content.Content.Children
+        $launch[0].Children[1].SelectedIndex = 1
+        if ($launch[1].IsEnabled -or $editor.Launcher -ne 1) { throw "$locale launcher" }
+        $launch[0].Children[1].SelectedIndex = 0
+        if (!$launch[1].IsEnabled) { throw "$locale silent Steam" }
+        $selectors = @($controls | Where-Object { $_ -is [Windows.Controls.WrapPanel] } | ForEach-Object { $_.Children } | Where-Object { $_ -is [Windows.Controls.ComboBox] })
+        if ($selectors.Count -ne 4) { throw "$locale update selectors" }
+        $manualButtons = @($controls | Where-Object { $_ -is [Windows.Controls.WrapPanel] } | ForEach-Object { $_.Children } |
+            Where-Object { $_ -is [Windows.Controls.Button] -and $_.Content -ceq $dict['LOCAureliaSteamCheckNow'] })
+        if ($manualButtons.Count) { throw "$locale manual checks in General" }
+        if (@($tabs.Items[3].Content.Content.Children | Where-Object { $_ -is [Windows.Controls.Grid] }).Count) { throw "$locale version rows in Advanced" }
+        $rows = @($tabs.Items[4].Content.Content.Children | Where-Object { $_ -is [Windows.Controls.Grid] -and $_.Children.Count -eq 3 })
+        if ($rows.Count -ne 2 -or $rows[0].Children[1].Text -ne $version -or $rows[1].Children[0].Text -cne 'Aurelia') { throw "$locale diagnostic version rows" }
+        $pluginLabel = 'Plugin Aurelia (Steam)'
+        if ($plugin.Name -cne 'Aurelia (Steam)' -or $rows[0].Children[0].Text -cne $pluginLabel) { throw "$locale plugin name" }
+        $frequencyRows = @($controls | Where-Object { $_ -is [Windows.Controls.WrapPanel] -and $_.Children[1].Name -eq 'PluginFrequency' })
+        if ($frequencyRows.Count -ne 1 -or $frequencyRows[0].Children[0].Content.Text -cne $pluginLabel) { throw "$locale plugin frequency label" }
+        foreach ($row in $rows) {
+            if ($row.Children[2].Content -cne $dict['LOCAureliaSteamCheckNow'] -or
+                [Windows.Controls.Grid]::GetColumn($row.Children[2]) -ne 2) { throw "$locale version check" }
+        }
+        $action = $selectors[3]
+        foreach ($i in 0,1,2) {
+            if ($selectors[$i].Items.Count -ne 7 -or $selectors[$i].SelectedIndex -ne 0) { throw "$locale schedules" }
+            $selectors[$i].SelectedIndex = $i + 2
+        }
+        if ($editor.ClientFrequency -ne 2 -or $editor.PluginFrequency -ne 3 -or $editor.GameFrequency -ne 4) { throw "$locale independent schedules" }
+        $auto = @($controls | Where-Object { $_ -is [Windows.Controls.CheckBox] -and $_.Content -ceq $dict['LOCAureliaSteamAutoGames'] })
+        if ($auto.Count -ne 1) { throw "$locale auto game updates" }
+        if ($action.SelectedIndex -ne 1) { throw "$locale update action" }
+        $action.SelectedIndex = 0
+        if ($selectors[1].IsEnabled) { throw "$locale plugin checks off" }
+        $action.SelectedIndex = 2
+        if (!$selectors[1].IsEnabled) { throw "$locale plugin checks enabled" }
+        if ($editor.PluginUpdateAction -ne 2) { throw "$locale updates binding" }
         $license = @($controls | Where-Object { $_ -is [Windows.Controls.CheckBox] -and $_.Content -ceq $dict['LOCAureliaSteamImportLicensed'] })
         if ($license.Count -ne 1 -or $license[0].IsChecked) { throw "$locale licence checkbox" }
         $license[0].IsChecked = $true
         if (!$editor.ImportLicensedGames) { throw "$locale licence binding" }
+        $unattended.IsChecked = $true
         $editor.CancelEdit()
+        if ($editor.UnattendedInstall) { throw "$locale cancel unattended" }
+        if ($editor.ClientFrequency -or $editor.GameFrequency -or $editor.PluginFrequency) { throw "$locale cancel schedules" }
+        if (!$editor.SelectLicensedDlc -or $editor.PluginUpdateAction -ne 1 -or $editor.ImportLicensedGames) { throw "$locale cancel" }
         $menu = @($plugin.GetMainMenuItems($null))
-        if ($menu[0].Description -cne $dict['LOCAureliaSteamCheckUpdates']) { throw "$locale menu" }
+        if ($menu[0].Description -cne $dict['LOCAureliaSteamCheckUpdates'] -or $menu[0].Icon -cne 'UpdateDbIcon' -or $menu[0].MenuSection -cne ('@' + $plugin.Name)) { throw "$locale menu" }
         if ($menu.Description -notcontains $dict['LOCAureliaSteamDoctor']) { throw "$locale doctor menu" }
         $game = [Playnite.SDK.Models.Game]::new()
         $game.GameId = '550'
@@ -103,7 +176,7 @@ try {
         $display = $report.Invoke($null,@('0.6.2',$checks,$false))
         $summary = $report.Invoke($null,@('0.6.2',$checks,$true))
         if (!$display.Contains($dict['LOCAureliaSteamResult_fail']) -or !$display.Contains('private')) { throw "$locale details" }
-        if ($summary.Contains('private') -or !$summary.Contains('steam_login   34 ms')) { throw "$locale report privacy" }
+        if (!$summary.StartsWith($pluginLabel) -or $summary.Contains('private') -or !$summary.Contains('steam_login   34 ms')) { throw "$locale report privacy" }
         $err = $type.GetMethod('CommandError',$static)
         $denied = $err.Invoke($null,@(1,("{0}{1}{2}" -f '{"event":"progress"}', [Environment]::NewLine, '{"error":"denied","type":"access_denied"}')))
         if (!$denied.Message.StartsWith($dict['LOCAureliaSteamDenied'])) { throw "$locale access_denied" }
@@ -133,4 +206,43 @@ try {
         if (!$notice.Text.EndsWith($dict['LOCAureliaSteamClickInstall'])) { throw "$locale notice" }
         Write-Output "$locale $($dict.Count) OK - $($notice.Text)"
     }
+    # Exercise the WPF countdown without showing a window or invoking Aurelia.
+    $timerType = $type.GetNestedType('InstallCountdown','NonPublic')
+    $ready = $timerType.GetMethod('PreviewReady',$instance)
+    $start = [Windows.Window].GetMethod('OnContentRendered',$instance)
+    $timers = @{}
+    $labels = @{}
+    $confirmed = [Collections.Generic.List[string]]::new()
+    foreach ($case in 'ready','clicked','blocked','slow') {
+        $window = [Windows.Window]::new()
+        $label = [Windows.Controls.TextBlock]::new()
+        $callback = [Action]{ $confirmed.Add($case) }.GetNewClosure()
+        $timer = [Activator]::CreateInstance($timerType,$instance,$null,@($window,$label,$callback),$null)
+        $timers[$case] = $timer
+        $labels[$case] = $label
+        $start.Invoke($window,@([EventArgs]::Empty))
+        if ($case -eq 'clicked') {
+            $click = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice,0,[Windows.Input.MouseButton]::Left)
+            $click.RoutedEvent = [Windows.UIElement]::PreviewMouseDownEvent
+            $window.RaiseEvent($click)
+            if ($click.Handled -or $label.Visibility -ne 'Collapsed') { throw 'Countdown consumed click' }
+        }
+        if ($case -ne 'slow') { $ready.Invoke($timer,@(($case -ne 'blocked'))) }
+    }
+    function Wait-SettingsDispatcher([int]$ms) {
+        $frame = [Windows.Threading.DispatcherFrame]::new()
+        $stop = [Windows.Threading.DispatcherTimer]::new()
+        $stop.Interval = [TimeSpan]::FromMilliseconds($ms)
+        $stop.add_Tick({ $frame.Continue = $false })
+        $stop.Start()
+        try { [Windows.Threading.Dispatcher]::PushFrame($frame) } finally { $stop.Stop() }
+    }
+    Wait-SettingsDispatcher 4200
+    if ($confirmed.Count) { throw 'Premature unattended install' }
+    Wait-SettingsDispatcher 1200
+    if (($confirmed -join ',') -ne 'ready' -or $labels.slow.Text -ne $dict['LOCAureliaSteamInstallWaiting']) { throw 'Countdown readiness' }
+    $ready.Invoke($timers.slow,@($true))
+    Wait-SettingsDispatcher 300
+    if (($confirmed -join ',') -ne 'ready,slow') { throw 'Late preview or cancelled timer' }
+    Write-Output 'Unattended install countdown OK'
 } finally { $package.Dispose() }

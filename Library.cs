@@ -14,11 +14,16 @@ namespace AureliaSteam
 {
     public partial class AureliaPlugin
     {
+        private static readonly string MenuIconPath = Path.Combine(
+            Path.GetDirectoryName(typeof(AureliaPlugin).Assembly.Location), "icon.png");
+        public override string LibraryIcon { get { return MenuIconPath; } }
+
         private readonly LibraryClient steamClient;
         public override LibraryClient Client { get { return steamClient; } }
 
         private sealed class SteamClient : LibraryClient
         {
+            public override string Icon { get { return MenuIconPath; } }
             private readonly Func<bool> busy;
             internal SteamClient(Func<bool> busy) { this.busy = busy; }
             internal static string SteamExe()
@@ -196,19 +201,20 @@ namespace AureliaSteam
 
         private void MigrateSteam()
         {
+            string caption = Loc.Text("PluginRow");
             try
             {
                 var db = PlayniteApi.Database;
                 int count = db.Games.Count(g => g.PluginId == SteamId);
-                if (count == 0) { PlayniteApi.Dialogs.ShowMessage(Loc.Text("NoEntries"), Title); return; }
+                if (count == 0) { PlayniteApi.Dialogs.ShowMessage(Loc.Text("NoEntries"), caption); return; }
                 if (PlayniteApi.Dialogs.ShowMessage(Loc.Text("ConfirmMigration", count),
-                    Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                    caption, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                 int moved;
                 using (db.BufferedUpdate()) moved = Migrate(db.Games, game => db.Games.Update(game));
                 PlayniteApi.Dialogs.ShowMessage(Loc.Text("Migrated", moved, count - moved) +
-                    (count == moved ? "" : " " + Loc.Text("Skipped")), Title);
+                    (count == moved ? "" : " " + Loc.Text("Skipped")), caption);
             }
-            catch (Exception ex) { PlayniteApi.Dialogs.ShowErrorMessage(ex.Message, Title); }
+            catch (Exception ex) { PlayniteApi.Dialogs.ShowErrorMessage(ex.Message, caption); }
         }
     }
 }

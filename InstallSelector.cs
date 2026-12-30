@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Threading;
 using Playnite.SDK;
 
 namespace AureliaSteam
@@ -100,19 +101,84 @@ namespace AureliaSteam
             selector.SelectedValue = selected ?? (change ? null : "");
         }
 
+        // The five-second grace period and Aurelia's preview run in parallel.
+        // Only the original destination can be accepted without explicit input.
+        private sealed class InstallCountdown
+        {
+            private readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
+            private readonly System.Diagnostics.Stopwatch elapsed = new System.Diagnostics.Stopwatch();
+            private readonly TextBlock notice;
+            private readonly Action confirm;
+            private bool cancelled, ready;
+
+            internal InstallCountdown(Window window, TextBlock notice, Action confirm)
+            {
+                this.notice = notice;
+                this.confirm = confirm;
+                notice.Text = Loc.Text("InstallCountdown", 5);
+                notice.Visibility = Visibility.Visible;
+                timer.Interval = TimeSpan.FromMilliseconds(100);
+                timer.Tick += (_, __) => Tick();
+                window.ContentRendered += (_, __) => {
+                    if (cancelled || elapsed.IsRunning) return;
+                    elapsed.Start();
+                    timer.Start();
+                };
+                // Preview events leave the original click/key available to the control.
+                window.PreviewMouseDown += (_, __) => Cancel();
+                window.PreviewMouseWheel += (_, __) => Cancel();
+                window.PreviewKeyDown += (_, __) => Cancel();
+                window.PreviewTouchDown += (_, __) => Cancel();
+                window.Closed += (_, __) => Cancel();
+            }
+
+            internal void Cancel()
+            {
+                cancelled = true;
+                timer.Stop();
+                notice.Visibility = Visibility.Collapsed;
+            }
+
+            internal void PreviewReady(bool safe)
+            {
+                if (!safe) Cancel();
+                else ready = true;
+            }
+
+            private void Tick()
+            {
+                if (cancelled) return;
+                int seconds = 5 - (int)elapsed.Elapsed.TotalSeconds;
+                if (seconds > 0)
+                {
+                    notice.Text = Loc.Text("InstallCountdown", seconds);
+                    return;
+                }
+                if (!ready)
+                {
+                    notice.Text = Loc.Text("InstallWaiting");
+                    return;
+                }
+                Cancel();
+                confirm();
+            }
+        }
+
         private InstallChoice ChooseDestination(List<InstallDestination> destinations, string exe, string appId,
             string gameName, string defaultLibrary, bool change)
         {
-            bool chooseLibrary = !change && defaultLibrary == null;
+            var preferred = change ? null : destinations.FirstOrDefault(d =>
+                string.Equals(d.Library, defaultLibrary, StringComparison.OrdinalIgnoreCase));
+            bool automatic = preferred != null && options.UnattendedInstall;
             var window = PlayniteApi.Dialogs.CreateWindow(new WindowCreationOptions { ShowCloseButton = true });
             window.Title = !change ? Loc.Text("SelectSteam", gameName) : gameName + " · " + Loc.Text("GameLanguage");
             window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             window.SizeToContent = SizeToContent.Manual;
-            window.Width = Math.Min(chooseLibrary ? 1020 : change ? 560 : 750, SystemParameters.WorkArea.Width * 0.94);
+            window.Width = Math.Min(change ? 560 : 1020, SystemParameters.WorkArea.Width * 0.94);
             window.Height = Math.Min(SystemParameters.WorkArea.Height * 0.94,
-                chooseLibrary ? Math.Min(620, 415 + 36 * destinations.Count) : change ? 305 : 365);
-            var panel = new DockPanel { Margin = new Thickness(16) };
+                change ? 305 : Math.Min(620, 415 + 36 * destinations.Count) + (automatic ? 40 : 0));
+            var panel = new DockPanel { Margin = new Thickness(16), Background = System.Windows.Media.Brushes.Transparent };
             window.Content = panel;
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var cancel = new Button { Content = Loc.Text("Cancel"), IsCancel = true, MinWidth = 100 };
@@ -122,6 +188,11 @@ namespace AureliaSteam
             buttons.Children.Add(install);
             DockPanel.SetDock(buttons, Dock.Bottom);
             panel.Children.Add(buttons);
+            var notice = SettingsText("");
+            notice.FontWeight = FontWeights.SemiBold;
+            notice.Visibility = Visibility.Collapsed;
+            DockPanel.SetDock(notice, Dock.Bottom);
+            panel.Children.Add(notice);
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10),
                 Text = Loc.Text("Calculating") };
             status.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
@@ -146,7 +217,7 @@ namespace AureliaSteam
                 panel.Children.Add(content);
             }
             DataGrid grid = null;
-            if (chooseLibrary)
+            if (!change)
             {
                 grid = DestinationTable(destinations);
                 var search = new TextBox { Margin = new Thickness(0, 0, 0, 10) };
@@ -165,12 +236,21 @@ namespace AureliaSteam
                     };
                     if (grid.SelectedItem == null && grid.Items.Count > 0) grid.SelectedIndex = 0;
                 };
-                grid.SelectedIndex = 0;
+                if (preferred != null) { grid.SelectedItem = preferred; grid.ScrollIntoView(preferred); }
+                else grid.SelectedIndex = 0;
             }
 
             Preview preview = null;
-            Func<InstallDestination> destination = () => chooseLibrary ? grid.SelectedItem as InstallDestination :
-                change ? null : destinations.Find(item => item.Library == defaultLibrary);
+            Func<InstallDestination> destination = () => change ? null : grid.SelectedItem as InstallDestination;
+            InstallCountdown countdown = null;
+            if (automatic)
+            {
+                countdown = new InstallCountdown(window, notice, () => {
+                    if (!shutdown.IsCancellationRequested && window.IsVisible && install.IsEnabled &&
+                        destination() == preferred && Directory.Exists(Path.Combine(preferred.Library, "steamapps")))
+                        window.DialogResult = true;
+                });
+            }
             Action refresh = () => {
                 if (preview == null) return;
                 var item = destination();
@@ -188,7 +268,7 @@ namespace AureliaSteam
                         !item.RequiredBytes.HasValue || !item.FreeBytes.HasValue ? Loc.Text("UnknownSpace") : Loc.Text("Estimate"));
                 status.Text = info;
             };
-            if (chooseLibrary) grid.SelectionChanged += (_, __) => refresh();
+            if (!change) grid.SelectionChanged += (_, __) => refresh();
             languages.SelectionChanged += (_, __) => refresh();
             install.Click += (_, __) => window.DialogResult = true;
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token))
@@ -208,6 +288,7 @@ namespace AureliaSteam
                     catch (Exception ex)
                     {
                         if (!window.IsVisible) return;
+                        if (countdown != null) countdown.Cancel();
                         if (!change && early.Length > 0)
                         {
                             // A failed size estimate must not discard a choice made while waiting.
@@ -219,7 +300,7 @@ namespace AureliaSteam
                             if (!change) {
                                 install.Content = Loc.Text("InstallDefault");
                                 install.IsEnabled = destination() != null;
-                                if (chooseLibrary) grid.SelectionChanged += (sender, args) => install.IsEnabled = destination() != null;
+                                grid.SelectionChanged += (sender, args) => install.IsEnabled = destination() != null;
                             }
                             return;
                         }
@@ -230,7 +311,7 @@ namespace AureliaSteam
                         Action totals = () => {
                             preview.Recalculate();
                             foreach (var item in destinations) { item.RequiredBytes = preview.Size; item.Pending = false; }
-                            if (chooseLibrary) grid.Items.Refresh();
+                            grid.Items.Refresh();
                             bool partial = preview.Content.Any(d => d.Selected && !(d.Download > 0) && d.Disk > 0);
                             estimate.Text = Loc.Text("SizeSummary", InstallDestination.FormatSize(preview.Download),
                                 InstallDestination.FormatSize(preview.Size)) + (partial ? " · " + Loc.Text("PartialSize") : "");
@@ -239,6 +320,8 @@ namespace AureliaSteam
                         if (preview.Content.Count > 0)
                         {
                             window.Height = Math.Min(SystemParameters.WorkArea.Height * 0.94, window.Height + 210);
+                            if (!options.SelectLicensedDlc)
+                                foreach (var dlc in preview.Content) dlc.Selected = false;
                             PopulateContent(content, preview, totals);
                         }
                         totals();
@@ -255,6 +338,9 @@ namespace AureliaSteam
                             preview.Languages.Length == 0 ? null : selected);
                     }
                     refresh();
+                    if (countdown != null)
+                        countdown.PreviewReady(destination() == preferred && install.IsEnabled &&
+                            preferred.RequiredBytes.HasValue && preferred.FreeBytes.HasValue && !preferred.Insufficient);
                 };
                 try
                 {
@@ -266,7 +352,7 @@ namespace AureliaSteam
                         Language = string.IsNullOrEmpty(languages.SelectedValue as string) ? null : (string)languages.SelectedValue
                     };
                 }
-                finally { timeout.Cancel(); }
+                finally { if (countdown != null) countdown.Cancel(); timeout.Cancel(); }
             }
         }
     }

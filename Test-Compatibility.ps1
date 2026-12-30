@@ -7,6 +7,19 @@ $type = $assembly.GetType('AureliaSteam.AureliaPlugin')
 $static = [Reflection.BindingFlags]'NonPublic,Static'
 function Assert([bool]$condition, [string]$message) { if (!$condition) { throw $message } }
 
+$account = $type.GetMethod('AccountLabel',$static)
+Assert ($account.Invoke($null,@('{"persona_name":"Pirula Azul","account_name":"pirula","email":"private@example.org"}')) -ceq 'Pirula Azul (pirula)') 'Public and login names'
+Assert ($account.Invoke($null,@('{"persona_name":"Alias"}')) -ceq 'Alias') 'Public only'
+Assert ($account.Invoke($null,@('{"account_name":"user"}')) -ceq 'user') 'Login only'
+$due = $type.GetMethod('CheckDue',$static)
+$last = [DateTime]::new(2026,1,31,12,0,0,[DateTimeKind]::Utc)
+Assert ($due.Invoke($null,@(0,$last,$last))) 'Every launch'
+Assert (!$due.Invoke($null,@(6,[DateTime]::MinValue,$last))) 'Manual only'
+$dates = @($last.AddDays(1),$last.AddDays(7),$last.AddMonths(1),$last.AddMonths(3),$last.AddMonths(6))
+for ($i=0; $i -lt $dates.Count; $i++) {
+    Assert (!$due.Invoke($null,@(($i+1),$last,$dates[$i].AddSeconds(-1)))) "Early $i"
+    Assert ($due.Invoke($null,@(($i+1),$last,$dates[$i]))) "Due $i"
+}
 $policy = $type.GetMethod('ConfigureDaemon', $static)
 foreach ($transfer in $false, $true) {
     $info = New-Object Diagnostics.ProcessStartInfo

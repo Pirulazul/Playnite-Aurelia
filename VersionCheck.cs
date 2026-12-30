@@ -29,6 +29,7 @@ namespace AureliaSteam
                     return exe == null ? null : QueryClientRelease(exe);
                 }, shutdown.Token);
                 if (shutdown.IsCancellationRequested || release == null) return;
+                RecordCheck(repository);
                 Action install = null;
                 if (repository == PluginRepo && installOnClick)
                     install = () => InstallPluginUpdate(release);
@@ -85,13 +86,18 @@ namespace AureliaSteam
 
         private static ReleaseComparison QueryClientRelease(string exe)
         {
+            return QueryRelease(ClientRepo, ReadClientVersion(exe));
+        }
+
+        private static ReleaseNumber ReadClientVersion(string exe)
+        {
             string localText;
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
             {
                 try { localText = RunJson(exe, "--version", null, timeout.Token, null); }
                 catch (OperationCanceledException) { throw new IOException(Loc.Text("NoResponse")); }
             }
-            return QueryRelease(ClientRepo, ReleaseNumber.Parse(localText, true));
+            return ReleaseNumber.Parse(localText, true);
         }
 
         private static ReleaseComparison QueryRelease(string repository, ReleaseNumber installed)

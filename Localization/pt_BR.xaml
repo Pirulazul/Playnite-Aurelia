@@ -14,8 +14,8 @@
     <sys:String x:Key="LOCAureliaSteamCheckingGitHub">Consultando o GitHub…</sys:String>
     <sys:String x:Key="LOCAureliaSteamDefaultAction">Ação padrão</sys:String>
     <sys:String x:Key="LOCAureliaSteamPluginHelp">A verificação manual está sempre disponível. Com “Verificar e instalar”, clique na notificação para baixar o plugin e confirme a instalação no Playnite.</sys:String>
-    <sys:String x:Key="LOCAureliaSteamMigrate">Migrar entradas do Steam para Aurelia (Steam)…</sys:String>
-    <sys:String x:Key="LOCAureliaSteamShutdownHelp">Para fechar o Steam após jogar, selecione Aurelia (Steam) nas configurações de fechamento automático de clientes do Playnite e defina o tempo de espera em segundos.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamMigrate">Migrar entradas do Steam para o plugin Aurelia (Steam)…</sys:String>
+    <sys:String x:Key="LOCAureliaSteamShutdownHelp">Para fechar o Steam após jogar, selecione o plugin “Aurelia (Steam)” nas configurações de fechamento automático de clientes do Playnite e defina o tempo de espera em segundos.</sys:String>
     <sys:String x:Key="LOCAureliaSteamExecutable">Executável do Aurelia</sys:String>
     <sys:String x:Key="LOCAureliaSteamBrowse">Localizar executável do Aurelia…</sys:String>
     <sys:String x:Key="LOCAureliaSteamCompare">Comparar versão com o GitHub</sys:String>
@@ -53,14 +53,14 @@
     <sys:String x:Key="LOCAureliaSteamUninstallWith">Desinstalar com {0}</sys:String>
     <sys:String x:Key="LOCAureliaSteamConfirmRemoval" xml:space="preserve">Desinstalar {0}?&#10;&#10;O Aurelia excluirá os arquivos do jogo e todos os dados locais desta pasta:&#10;{1}&#10;&#10;A entrada do jogo permanecerá no Playnite.</sys:String>
     <sys:String x:Key="LOCAureliaSteamUpdateWith">Atualizar com {0}</sys:String>
-    <sys:String x:Key="LOCAureliaSteamCheckUpdates">Verificar atualizações</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCheckUpdates">Buscar atualizações de jogos</sys:String>
     <sys:String x:Key="LOCAureliaSteamSelectExe">Selecionar executável do Aurelia</sys:String>
     <sys:String x:Key="LOCAureliaSteamWindowsExe">Aurelia para Windows</sys:String>
     <sys:String x:Key="LOCAureliaSteamExeFiles">Executáveis</sys:String>
     <sys:String x:Key="LOCAureliaSteamExitCode" xml:space="preserve">O Aurelia retornou o código {0}.&#10;{1}&#10;Verifique sua sessão no menu Aurelia (Steam).</sys:String>
     <sys:String x:Key="LOCAureliaSteamInstallWith">Instalar com {0}</sys:String>
     <sys:String x:Key="LOCAureliaSteamNoEntries">Não há entradas do Steam para migrar.</sys:String>
-    <sys:String x:Key="LOCAureliaSteamConfirmMigration">Entradas do Steam a verificar para migração para Aurelia (Steam): {0}. Os arquivos dos jogos e os dados do Playnite serão preservados. Desative a importação oficial do Steam para evitar duplicatas. Continuar?</sys:String>
+    <sys:String x:Key="LOCAureliaSteamConfirmMigration">Entradas do Steam a verificar para migração para o plugin Aurelia (Steam): {0}. Os arquivos dos jogos e os dados do Playnite serão preservados. Desative a importação oficial do Steam para evitar duplicatas. Continuar?</sys:String>
     <sys:String x:Key="LOCAureliaSteamMigrated">Entradas migradas: {0}. Pendentes: {1}.</sys:String>
     <sys:String x:Key="LOCAureliaSteamSkipped">Jogos ativos e AppIDs duplicados ou incompatíveis foram ignorados.</sys:String>
     <sys:String x:Key="LOCAureliaSteamUpgradeFailure" xml:space="preserve">Não foi possível iniciar a atualização do plugin. {0}&#10;Use a notificação para baixar o pacote do GitHub.</sys:String>
@@ -171,4 +171,38 @@
     <sys:String x:Key="LOCAureliaSteamDlcHelp">Selecione um DLC. Adicionar cria uma tarefa no Unified Download Manager. Remover desativa o DLC e mantém os arquivos.</sys:String>
     <sys:String x:Key="LOCAureliaSteamCloseSteamDlc">Feche o Steam para ativar ou desativar um DLC.</sys:String>
     <sys:String x:Key="LOCAureliaSteamDlcFailed">O Aurelia não confirmou a alteração do DLC. Verifique o status novamente.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsGeneral">Geral</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsDownloads">Downloads</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsLaunch">Inicialização</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsAdvanced">Avançado</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsDiagnostics">Diagnóstico</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsAccount">Conta Steam</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsImport">Importação de jogos</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsInstall">Instalação</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsGameUpdates">Atualizações de jogos</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSelectLicensedDlc">Pré-selecionar todos os DLCs com licença na instalação</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsShutdown">Encerramento do Steam</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsPluginUpdates">Atualizações do plugin</sys:String>
+    <sys:String x:Key="LOCAureliaSteamLogout">Sair</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSignedInAs">Sessão iniciada como {0}</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCheckingAccount">Verificando sessão…</sys:String>
+    <sys:String x:Key="LOCAureliaSteamConfirmLogout">Encerrar a sessão de {0} no Aurelia? Isso também afeta outros aplicativos que usam essa sessão.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamRetryAccount">Tentar novamente</sys:String>
+    <sys:String x:Key="LOCAureliaSteamAccountError">Não foi possível verificar a sessão do Aurelia.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsUpdates">Atualizações</sys:String>
+    <sys:String x:Key="LOCAureliaSteamSettingsGames">Jogos</sys:String>
+    <sys:String x:Key="LOCAureliaSteamAtStartup">Ao iniciar o Playnite</sys:String>
+    <sys:String x:Key="LOCAureliaSteamDaily">Uma vez por dia</sys:String>
+    <sys:String x:Key="LOCAureliaSteamWeekly">Uma vez por semana</sys:String>
+    <sys:String x:Key="LOCAureliaSteamMonthly">Uma vez por mês</sys:String>
+    <sys:String x:Key="LOCAureliaSteamQuarterly">A cada 3 meses</sys:String>
+    <sys:String x:Key="LOCAureliaSteamHalfYear">A cada 6 meses</sys:String>
+    <sys:String x:Key="LOCAureliaSteamManualOnly">Somente manualmente</sys:String>
+    <sys:String x:Key="LOCAureliaSteamCheckNow">Verificar atualizações</sys:String>
+    <sys:String x:Key="LOCAureliaSteamPluginAction">Ação do plugin</sys:String>
+    <sys:String x:Key="LOCAureliaSteamPluginRow">Plugin Aurelia (Steam)</sys:String>
+    <sys:String x:Key="LOCAureliaSteamUnattendedInstall">Ativar instalação automática</sys:String>
+    <sys:String x:Key="LOCAureliaSteamUnattendedHelp">Escolha uma biblioteca. A instalação começa após 5 segundos se houver espaço suficiente. Clique na janela de instalação para mudar as opções.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamInstallCountdown">Instalação automática em {0} s. Clique nesta janela para mudar as opções.</sys:String>
+    <sys:String x:Key="LOCAureliaSteamInstallWaiting">A instalação começará após verificar o espaço. Clique aqui para mudar as opções.</sys:String>
 </ResourceDictionary>

@@ -130,15 +130,43 @@ namespace AureliaSteam
             }
         }
 
+        // Frequencies are evaluated at startup, independently of manual checks.
+        internal static bool CheckDue(int frequency, DateTime last, DateTime now)
+        {
+            if (frequency == 6) return false;
+            if (last == DateTime.MinValue || last > now) return true;
+            switch (frequency)
+            {
+                case 1: return (now - last).TotalDays >= 1;
+                case 2: return (now - last).TotalDays >= 7;
+                case 3: return now >= last.AddMonths(1);
+                case 4: return now >= last.AddMonths(3);
+                case 5: return now >= last.AddMonths(6);
+                default: return true;
+            }
+        }
+
+        private void RecordCheck(string repository)
+        {
+            if (shutdown.IsCancellationRequested) return;
+            if (repository == ClientRepo) options.LastClientCheckUtc = DateTime.UtcNow;
+            else if (repository == PluginRepo) options.LastPluginCheckUtc = DateTime.UtcNow;
+            else options.LastGameCheckUtc = DateTime.UtcNow;
+            try { SavePluginSettings(options); }
+            catch (Exception ex) { LogManager.GetLogger().Warn(Title + " · " + ex.Message); }
+        }
+
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
         {
             PlayniteApi.MainView.UIDispatcher.BeginInvoke(new Action(() => {
-                if (options.CheckPluginUpdates) CheckRelease(PluginRepo, null, options.InstallPluginOnClick);
-                CheckRelease(ClientRepo);
+                var now = DateTime.UtcNow;
+                if (options.CheckPluginUpdates && CheckDue(options.PluginFrequency, options.LastPluginCheckUtc, now))
+                    CheckRelease(PluginRepo, null, options.InstallPluginOnClick);
+                if (CheckDue(options.ClientFrequency, options.LastClientCheckUtc, now)) CheckRelease(ClientRepo);
                 var manager = Manager;
                 if (manager != null && manager.Downloads != null)
                     foreach (var job in manager.Downloads.ToList()) NormalizeDownload(job);
-                CheckUpdates(false);
+                if (CheckDue(options.GameFrequency, options.LastGameCheckUtc, now)) CheckUpdates(false);
             }), DispatcherPriority.ApplicationIdle);
         }
 
@@ -168,6 +196,7 @@ namespace AureliaSteam
                 token.ThrowIfCancellationRequested();
                 var updates = JObject.Parse(json)["updates"] as JArray;
                 if (updates == null) throw new InvalidDataException(Loc.Text("BadList"));
+                RecordCheck(null);
                 var ids = new HashSet<string>(updates.OfType<JObject>().Select(row => (string)row["app_id"]));
                 var games = PlayniteApi.Database.Games.Where(game => Handles(game) && game.IsInstalled &&
                     !game.IsRunning && !game.IsUninstalling && ids.Contains(game.GameId)).ToList();
@@ -491,6 +520,11 @@ namespace AureliaSteam
             internal SteamDownloadingException(string message) : base(message) { }
         }
 
+        private sealed class SignInRequiredException : IOException
+        {
+            internal SignInRequiredException(string message) : base(message) { }
+        }
+
         internal static IOException CommandError(int exitCode, string output)
         {
             string prefix = "Aurelia (" + exitCode + ") ";
@@ -534,7 +568,9 @@ namespace AureliaSteam
                 case "steam_running": key = "SteamOpen"; break;
             }
             if (key == null) return new IOException(prefix + detail);
-            return new IOException(Loc.Text(key) + Environment.NewLine + prefix + kind + " · " + detail);
+            string message = Loc.Text(key) + Environment.NewLine + prefix + kind + " · " + detail;
+            if (key == "SignInAgain") return new SignInRequiredException(message);
+            return new IOException(message);
         }
 
         // Aurelia runs transfers through a daemon. Stopping only the CLI would leave the transfer active.
